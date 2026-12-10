@@ -15,8 +15,8 @@ class LatestBroadcomUpdateTests(unittest.TestCase):
         cls.company = next(company for company in dataset["companies"] if company["id"] == "broadcom")
         cls.quarter = cls.company["financials"]["2026Q3"]
 
-    def test_latest_quarter_matches_official_release(self) -> None:
-        self.assertEqual(self.company["quarters"][-1], "2026Q3")
+    def test_third_quarter_matches_official_release(self) -> None:
+        self.assertIn("2026Q3", self.company["quarters"])
         self.assertEqual(self.quarter["periodEnd"], "2026-08-02")
         self.assertEqual(self.quarter["fiscalLabel"], "FY2026 Q3")
         self.assertEqual(self.quarter["revenueBn"], 29.591)
@@ -43,6 +43,17 @@ class LatestBroadcomUpdateTests(unittest.TestCase):
             self.quarter["operatingExpensesBn"],
             places=3,
         )
+
+    def test_fourth_quarter_matches_official_release(self) -> None:
+        quarter = self.company["financials"]["2026Q4"]
+        self.assertEqual(quarter["periodEnd"], "2026-11-01")
+        self.assertEqual(quarter["fiscalLabel"], "FY2026 Q4")
+        self.assertEqual(quarter["statementFilingDate"], "2026-12-09")
+        self.assertEqual(quarter["revenueBn"], 35.442)
+        self.assertEqual(quarter["operatingIncomeBn"], 19.436)
+        self.assertEqual(quarter["netIncomeBn"], 15.719)
+        self.assertEqual([row["valueBn"] for row in quarter["officialRevenueSegments"]], [26.534, 8.908])
+        self.assertEqual(quarter["chartQuality"]["status"], "ready")
 
 
 if __name__ == "__main__":

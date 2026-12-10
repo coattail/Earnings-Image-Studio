@@ -360,6 +360,55 @@ def transposed_partition(rows, templates, entry, url):
             if matches_total(sum(r['valueBn']for r in result),entry['revenueBn']): return result
     return None
 
+def enrich_broadcom_partitions(tables, prior, entry, url):
+    from datetime import date
+
+    def read_partition(rows, total_label, field, amount_field):
+        templates = prior.get(field) or []
+        amounts = {label_key(row[0]): values[0] * .001 for row in rows
+                   if (values := numbers(row[1:]))}
+        total = amounts.get(label_key(total_label))
+        expected = entry.get(amount_field)
+        if not templates or total is None or not finite(expected) or abs(total - expected) > 1e-8:
+            return False
+        partition = []
+        for template in templates:
+            matches = names(template) & amounts.keys()
+            if len(matches) != 1:
+                return False
+            value = amounts[matches.pop()]
+            if value < 0:
+                return False
+            partition.append(sourced(template, value, entry, url))
+        if abs(sum(row['valueBn'] for row in partition) - total) > 1e-8:
+            return False
+        entry[field] = partition
+        return True
+
+    end = date.fromisoformat(entry['periodEnd'])
+    period = f"{end:%B} {end.day}, {end.year}"
+    fiscal_year = str(entry.get('fiscalYear') or '')
+    fiscal_headers = {f"{entry.get('fiscalQuarter')} {year}" for year in (fiscal_year, fiscal_year[-2:])}
+    for rows in tables:
+        if (len(rows) >= 2 and rows[0] == ['Revenue by segment']
+                and rows[1][:1] == ['(Dollars in millions)'] and len(rows[1]) > 1
+                and rows[1][1] in fiscal_headers):
+            if read_partition(rows[2:], 'Total revenue', 'officialRevenueSegments', 'revenueBn'):
+                entry.update(revenueClassificationSource='official-complete-table',
+                             revenueClassificationSourceUrl=url)
+        if (len(rows) < 2 or rows[0][0] != 'Fiscal Quarter Ended' or rows[1][0] != period
+                or entry.get('statementCurrency') != 'USD'):
+            continue
+        labels = [row[0] for row in rows]
+        if not {'Cost of revenue:', 'Total cost of revenue', 'Gross profit', 'Total operating expenses'} <= set(labels):
+            continue
+        cost_start = labels.index('Cost of revenue:') + 1
+        cost_end = labels.index('Total cost of revenue') + 1
+        opex_start = labels.index('Gross profit') + 1
+        opex_end = labels.index('Total operating expenses') + 1
+        read_partition(rows[cost_start:cost_end], 'Total cost of revenue', 'officialCostBreakdown', 'costOfRevenueBn')
+        read_partition(rows[opex_start:opex_end], 'Total operating expenses', 'officialOpexBreakdown', 'operatingExpensesBn')
+
 def enrich_complete_partition(payload, html, url):
     quarter=max(payload['financials']);entry=payload['financials'][quarter]
     prior=previous_entry(payload,quarter)
@@ -371,6 +420,10 @@ def enrich_complete_partition(payload, html, url):
     elif cid=='home-depot':
         templates=[{'name':n,'nameZh':z,'memberKey':n.lower()}for n,z in [('Products','产品'),('Services','服务')]]
     tables=list(table_candidates(html,entry))
+    if cid == 'broadcom' and entry.get('periodEnd'):
+        enrich_broadcom_partitions(tables, prior, entry, url)
+        if entry.get('revenueClassificationSourceUrl') == url and entry.get('officialRevenueSegments'):
+            return payload
     for rows in tables:
         recovered = fiscal_partition(rows, prior.get('officialRevenueSegments') or templates, prior, entry, url)
         if recovered:

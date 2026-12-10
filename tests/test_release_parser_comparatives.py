@@ -9,13 +9,55 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from earnings_release import parse_release
 from official_revenue_structures import XIAOMI_QUARTERLY_PDF_URLS, _parse_xiaomi_quarter_item
-from release_chart_completion import complete_current_chart, enrich_pdf_partition
+from release_chart_completion import complete_current_chart, enrich_broadcom_partitions, enrich_pdf_partition
 from release_chart_quality import chart_issues, chart_fingerprint
 from verify_earnings_deployment import fingerprint
 from sankey_statement_backfill import parse_inline_statements
 
 
 class ReleaseComparativeTests(unittest.TestCase):
+    def test_broadcom_release_keeps_quarterly_segments_and_separate_expenses(self):
+        company = json.loads((ROOT / 'data/cache/broadcom.json').read_text())
+        prior = company['financials']['2026Q3']
+        entry = {
+            'periodEnd': '2026-11-01', 'statementFilingDate': '2026-12-09',
+            'fiscalYear': '2026', 'fiscalQuarter': 'Q4', 'statementCurrency': 'USD',
+            'revenueBn': 35.442, 'costOfRevenueBn': 11.457, 'operatingExpensesBn': 4.549,
+        }
+        summary = [
+            ['Revenue by segment'], ['(Dollars in millions)', 'Q4 26', 'Q4 25', 'Change'],
+            ['Semiconductor solutions', '$', '26,534', '75%', '$', '11,072', '61%', '+140%'],
+            ['Infrastructure software', '8,908', '25', '6,943', '39', '+28%'],
+            ['Total revenue', '$', '35,442', '100%', '$', '18,015', '100%'],
+        ]
+        income = [
+            ['Fiscal Quarter Ended', 'Fiscal Year Ended'],
+            ['November 1, 2026', 'August 2, 2026', 'November 2, 2025', 'November 1, 2026'],
+            ['Cost of revenue:'],
+            ['Cost of revenue', '9,938', '7,624', '4,213', '27,542'],
+            ['Amortization of acquisition-related intangible assets', '1,500', '1,499', '1,545', '5,922'],
+            ['Restructuring charges', '19', '12', '8', '54'],
+            ['Total cost of revenue', '11,457', '9,135', '5,766', '33,518'],
+            ['Gross profit', '23,985', '20,456', '12,249', '73,013'],
+            ['Research and development', '2,971', '2,895', '2,981', '11,826'],
+            ['Selling, general and administrative', '1,023', '996', '1,107', '4,093'],
+            ['Amortization of acquisition-related intangible assets', '506', '507', '507', '2,026'],
+            ['Restructuring and other charges', '49', '103', '146', '326'],
+            ['Total operating expenses', '4,549', '4,501', '4,741', '18,271'],
+        ]
+        url = 'https://www.sec.gov/current'
+        annual = [summary[0], ['(Dollars in millions)', 'FY 26', 'FY 25', 'Change'], *summary[2:]]
+        enrich_broadcom_partitions([annual], prior, entry, url)
+        self.assertNotIn('officialRevenueSegments', entry)
+        enrich_broadcom_partitions([summary, income], prior, entry, url)
+        for field, amounts in (
+            ('officialRevenueSegments', [26.534, 8.908]),
+            ('officialCostBreakdown', [9.938, 1.5, .019]),
+            ('officialOpexBreakdown', [2.971, 1.023, .506, .049]),
+        ):
+            self.assertEqual([row['valueBn'] for row in entry[field]], amounts)
+            self.assertTrue(all(row['sourceUrl'] == url and row['filingDate'] == '2026-12-09' for row in entry[field]))
+
     def test_xiaomi_q3_2026_uses_renamed_segment_and_current_table_columns(self):
         url = XIAOMI_QUARTERLY_PDF_URLS['2026Q3']
         header = "in the third quarter of 2026 and the third quarter of 2025:\n(RMB in millions)"
