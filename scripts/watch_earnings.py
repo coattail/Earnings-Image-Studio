@@ -80,7 +80,8 @@ def detect(company: dict, local: dict | None = None, *, external=False) -> dict:
         and native_release.get('sourceUrl') and native_release['sourceUrl'] in covered_sources and not pending_chart_issues
         and all(isinstance(entry.get(k),(int,float)) for k in ('revenueBn','grossProfitBn','operatingIncomeBn','netIncomeBn'))):
         return dict(companyId=company['id'],ticker=company['ticker'],needsUpdate=False,reason='up-to-date',
-                    localQuarter=latest,remoteQuarter=latest,remoteFilingDate=native_release['filingDate'])
+                    localQuarter=latest,localFilingDate=entry.get('statementFilingDate'),remoteQuarter=latest,
+                    remoteFilingDate=native_release['filingDate'])
     if native_release and native_release["quarter"] > latest:
         requires_verified_release = company["id"] in {"alibaba", "tencent"}
         try:
@@ -106,13 +107,15 @@ def detect(company: dict, local: dict | None = None, *, external=False) -> dict:
         quarter = release.get("quarter") or ""
         needs = quarter > latest or release["filingDate"] > (entry.get("statementFilingDate") or "")
         return dict(companyId=company["id"], ticker=company["ticker"], needsUpdate=needs,
-                    localQuarter=latest, remoteQuarter=quarter, remoteFilingDate=release["filingDate"],
+                    localQuarter=latest, localFilingDate=entry.get("statementFilingDate"),
+                    remoteQuarter=quarter, remoteFilingDate=release["filingDate"],
                     reason="earnings-release-detected" if needs else "up-to-date",
                     release=release, **({"sourceWarning": release["parseError"]} if release.get("parseError") else {}))
     if company.get('_calendarProbeOnly'):
         return dict(companyId=company['id'],ticker=company['ticker'],needsUpdate=False,reason='outside-company-earnings-window')
     if external:
-        return dict(companyId=company["id"], ticker=company["ticker"], needsUpdate=False, reason="no-new-earnings-release")
+        return dict(companyId=company["id"], ticker=company["ticker"], needsUpdate=False, reason="no-new-earnings-release",
+                    localQuarter=latest, localFilingDate=entry.get("statementFilingDate"))
     result = checker.detect_company_update(company, payload=local)
     policy = local.get('classificationPolicy') or {}
     remote_quarter = result.get('remoteQuarter') or ''
@@ -344,6 +347,11 @@ def run(args) -> int:
                 item = future.result()
                 pending = state.get(company["id"], {}).get("pendingRelease") or {}
                 pending_quarter = pending.get("quarter") or ""
+                if (args.universe and pending and item.get("reason") in {"up-to-date", "no-new-earnings-release"}
+                        and ((item.get("localQuarter") or "") < pending_quarter
+                             or (item.get("localFilingDate") or "") < (pending.get("filingDate") or ""))):
+                    raise SourceContractError("Previously discovered earnings have not been synchronized",
+                                              pending.get("sourceUrl") or "")
                 if (item.get("reason") == "up-to-date" and pending_quarter > (item.get("localQuarter") or "")
                         and pending_quarter > (item.get("remoteQuarter") or "")):
                     raise SourceContractError(
@@ -358,7 +366,7 @@ def run(args) -> int:
                 # Keep it eligible next poll even outside the expected release window.
                 state.setdefault(company['id'], {}).pop('lastCalendarCheck', None)
             report["report"].append(item)
-            if item.get('needsUpdate') and not args.universe:
+            if item.get('needsUpdate'):
                 # Persist discovery before refresh budgeting. An issuer queued
                 # at the end of today's poll must not disappear outside its
                 # release window just because no refresh was attempted yet.
@@ -366,7 +374,8 @@ def run(args) -> int:
                 state.setdefault(company['id'], {})['pendingRelease'] = {
                     'quarter': item.get('remoteQuarter') or item.get('remoteOfficialRevenueQuarter') or '',
                     'filingDate': item.get('remoteFilingDate') or '',
-                    'sourceUrl': release.get('indexSourceUrl') or release.get('sourceUrl') or '',
+                    'sourceUrl': release.get('indexSourceUrl') or release.get('sourceUrl')
+                    or (release.get('entry') or {}).get('statementSourceUrl') or '',
                 }
             if item.get('reason') == 'incomplete-chart-classification' and state.get(company['id'], {}).get('error'):
                 item['buildRefreshMode'] = 'full-refresh'
@@ -374,7 +383,7 @@ def run(args) -> int:
                 and item.get("reason") not in {"check-failed", "incomplete-chart-classification", "outside-classified-reporting-period"}
                 and (item.get('remoteQuarter') or '') <= (item.get('localQuarter') or '')):
                 item.update(needsUpdate=True, reason="pending-classification-details", buildRefreshMode="full-refresh")
-            if not item.get('needsUpdate') and item.get('reason') in {'up-to-date', 'outside-classified-reporting-period'}:
+            if not item.get('needsUpdate') and item.get('reason') in {'up-to-date', 'outside-classified-reporting-period', 'no-new-earnings-release'}:
                 clear_failure(state, company['id'])
             report["checked"] += 1
             print(f"[watch] {company['ticker']}: {item['reason']}", flush=True)
