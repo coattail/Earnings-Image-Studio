@@ -19,6 +19,27 @@ BRK_URL = 'https://www.sec.gov/Archives/edgar/data/1067983/000119312526452412/br
 
 
 class ScheduledFailureReplays(unittest.TestCase):
+    def test_external_watch_retries_a_discovered_release_outside_the_calendar_window(self):
+        from argparse import Namespace
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = Namespace(universe=root/'universe.json', companies='', dry_run=False, report_path=root/'report.json',
+                             state_path=root/'state.json', budget_seconds=60)
+            args.universe.write_text(json.dumps({'companies': [{'id': 'costco', 'ticker': 'COST'}], 'local': {}}))
+            detected = dict(companyId='costco', ticker='COST', needsUpdate=True, reason='earnings-release-detected',
+                            remoteQuarter='2026Q4', remoteFilingDate='2026-12-10')
+            absent = dict(companyId='costco', ticker='COST', needsUpdate=False, reason='no-new-earnings-release')
+            synchronized = {**absent, 'localQuarter': '2026Q4', 'localFilingDate': '2026-12-10'}
+            with patch('earnings_windows.release_window', return_value=(False, 'outside-company-earnings-window')), \
+                 patch.object(watch, 'bounded_detect', side_effect=[detected, absent, synchronized]) as probe:
+                self.assertEqual(watch.run(args), 0)
+                self.assertEqual(watch.run(args), 1)
+                self.assertEqual(watch.run(args), 0)
+            self.assertEqual(probe.call_count, 3)
+            state = json.loads(args.state_path.read_text())
+            self.assertNotIn('pendingRelease', state['costco'])
+
     def test_twelve_week_earnings_exhibit_is_discovered_as_a_quarter(self):
         html = """<h1>First Quarter Fiscal Year 2027 Operating Results</h1>
         <p>Condensed Consolidated Statements of Income (dollars in millions)</p><table>
