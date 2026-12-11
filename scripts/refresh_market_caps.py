@@ -26,12 +26,12 @@ def parse_rows(html: str) -> dict[str, dict]:
         if len(cells) < 4:
             continue
         code = re.search(r'<div\b[^>]*class="company-code"[^>]*>(.*?)</div>', row, re.S)
-        link = re.search(r'href="(/[^"/]+/marketcap/)"', row)
+        link = re.search(r'href="(/[^"/]+/(?:overview|marketcap)/)"', cells[2][1])
         rank = re.search(r'data-sort="(\d+)"', cells[1][0])
         cap = re.search(r'data-sort="(\d+)"', cells[3][0])
         if not (code and link and rank and cap) or int(cap[1]) <= 0:
             continue
-        ticker = unescape(re.sub(r"<[^>]+>", "", code[1])).strip()
+        ticker = unescape(re.sub(r"<[^>]+>", "", re.sub(r"<span\b[^>]*>.*?</span>", "", code[1], flags=re.S))).strip()
         if ticker:
             entries[ticker] = {
                 "marketCapUsd": int(cap[1]),

@@ -23,7 +23,7 @@ from release_chart_quality import preserve_statement_row_filing_dates
 from sankey_statement_backfill import parse_inline_statements, complete_statement
 
 CACHE = Path(__file__).resolve().parents[1] / "data/cache/earnings-releases"
-VERSION = "earnings-release-v14"
+VERSION = "earnings-release-v15"
 CORE = ("revenueBn", "operatingIncomeBn", "netIncomeBn")
 
 
@@ -152,7 +152,7 @@ def parse_earnings_document(content: bytes, name: str, company: dict, url: str, 
 def parse_release(html: str, company: dict, url: str, filed: str, *, allow_partial=False) -> dict:
     """Parse GAAP/IFRS statement tables; adjusted reconciliations are excluded."""
     text = re.sub(r'\s+', ' ', BeautifulSoup(html, "html.parser").get_text(" ", strip=True))
-    fiscal_heading=re.search(r'\b(first|second|third|fourth)[ -]+quarter(?:[ -]+(?:of|fiscal|the|for))*[ -]+(20\d{2})\b',text[:2500],re.I)
+    fiscal_heading=re.search(r'\b(first|second|third|fourth)[ -]+quarter(?:[ -]+(?:of|fiscal|year|the|for))*[ -]+(20\d{2})\b',text[:2500],re.I)
     fiscal_marker=re.search(r'fy(20\d{2}|\d{2})[-_]?q([1-4])',url,re.I)
     currency = company.get("reportingCurrency") or "USD"
     # A USD convenience translation must never be mistaken for native numbers.
@@ -165,7 +165,7 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
         table_text = re.sub(r'\s+', ' ', table.get_text(" ", strip=True))
         if re.search(r'cash flows? (?:from|used in|provided by) operating activities', table_text[:600], re.I):
             continue  # A cash-flow starting net loss is not an income statement.
-        quarter_heading = r"(?:three months|quarter|13 weeks|thirteen weeks).{0,30}ended|\b(?:first|second|third|fourth) quarter\b|\bQ[1-4]\b"
+        quarter_heading = r"(?:three months|quarter|1[23] weeks|twelve weeks|thirteen weeks).{0,30}ended|\b(?:first|second|third|fourth) quarter\b|\bQ[1-4]\b"
         heading = re.split(quarter_heading, table_text, maxsplit=1, flags=re.I)[0][:400]
         if re.search(r"reconciliation|non[-\s]?gaap|adjusted (?:net|operating|income|earnings)", heading, re.I):
             continue

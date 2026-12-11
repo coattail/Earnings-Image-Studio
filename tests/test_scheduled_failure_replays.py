@@ -19,6 +19,20 @@ BRK_URL = 'https://www.sec.gov/Archives/edgar/data/1067983/000119312526452412/br
 
 
 class ScheduledFailureReplays(unittest.TestCase):
+    def test_twelve_week_earnings_exhibit_is_discovered_as_a_quarter(self):
+        html = """<h1>First Quarter Fiscal Year 2027 Operating Results</h1>
+        <p>Condensed Consolidated Statements of Income (dollars in millions)</p><table>
+        <tr><td></td><td colspan="2">12 Weeks Ended</td></tr>
+        <tr><td></td><td>November 22, 2026</td><td>November 23, 2025</td></tr>
+        <tr><td>Total revenue</td><td>75,767</td><td>67,307</td></tr>
+        <tr><td>Operating income</td><td>2,991</td><td>2,458</td></tr>
+        <tr><td>Net income</td><td>2,514</td><td>2,001</td></tr></table>"""
+        entries = parse_release(html, {'id': 'costco'}, 'https://example.test/exhibit.htm', '2026-12-10')
+        current = entries['2026Q4']
+        self.assertEqual((current['periodEnd'], current['fiscalLabel']), ('2026-11-22', 'FY2027 Q1'))
+        self.assertEqual((current['revenueBn'], current['netIncomeBn']), (75.767, 2.514))
+        self.assertEqual(entries['2025Q4']['revenueBn'], 67.307)
+
     def test_chrn_total_net_loss_keeps_dollar_precision_and_excludes_discontinued_subtotal(self):
         html = (ROOT / 'tests/fixtures/chronoscale-q1-fy2027.html').read_text()
         entries = parse_release(html, {'id': 'chronoscale'}, CHRN_URL, '2026-10-15')

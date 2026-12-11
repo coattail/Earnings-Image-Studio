@@ -23,6 +23,11 @@ class RefreshMarketCapsTests(unittest.TestCase):
             "sourceUrl": "https://companiesmarketcap.com/microsoft/marketcap/",
         }})
         self.assertEqual(refresh.parse_rows(ROW.replace('data-sort="3937246904320"', 'data-sort="0"')), {})
+        overview_row = ROW.replace('/marketcap/', '/overview/').replace('d-none"></span>', '">3</span>')
+        self.assertEqual(refresh.parse_rows(overview_row), {"MSFT": {
+            "marketCapUsd": 3937246904320, "sourceRank": 3,
+            "sourceUrl": "https://companiesmarketcap.com/microsoft/overview/",
+        }})
 
     def test_collection_resolves_company_aliases_and_requires_complete_coverage(self):
         google_row = ROW.replace("MSFT", "GOOG").replace("microsoft", "alphabet")
