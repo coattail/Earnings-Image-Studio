@@ -25,12 +25,16 @@ class ScheduledFailureReplays(unittest.TestCase):
         <tr><td></td><td colspan="2">12 Weeks Ended</td></tr>
         <tr><td></td><td>November 22, 2026</td><td>November 23, 2025</td></tr>
         <tr><td>Total revenue</td><td>75,767</td><td>67,307</td></tr>
-        <tr><td>Operating income</td><td>2,991</td><td>2,458</td></tr>
+        <tr><td>Merchandise costs</td><td>66,002</td><td>58,510</td></tr>
+        <tr><td>Selling, general and administrative</td><td>6,845</td><td>6,334</td></tr>
+        <tr><td>Operating income</td><td>2,920</td><td>2,463</td></tr>
         <tr><td>Net income</td><td>2,514</td><td>2,001</td></tr></table>"""
         entries = parse_release(html, {'id': 'costco'}, 'https://example.test/exhibit.htm', '2026-12-10')
         current = entries['2026Q4']
         self.assertEqual((current['periodEnd'], current['fiscalLabel']), ('2026-11-22', 'FY2027 Q1'))
         self.assertEqual((current['revenueBn'], current['netIncomeBn']), (75.767, 2.514))
+        self.assertAlmostEqual(current['grossProfitBn'], 9.765)
+        self.assertAlmostEqual(current['operatingExpensesBn'], 6.845)
         self.assertEqual(entries['2025Q4']['revenueBn'], 67.307)
 
     def test_chrn_total_net_loss_keeps_dollar_precision_and_excludes_discontinued_subtotal(self):

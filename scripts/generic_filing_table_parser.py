@@ -61,6 +61,7 @@ ROW_ALIASES: dict[str, tuple[str, ...]] = {
         "costofproductsold",
         "costofservices",
         "costofservicesales",
+        "merchandisecosts",
         "营业成本",
         "销售成本",
         "主营业务成本",
