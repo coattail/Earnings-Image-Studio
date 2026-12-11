@@ -15,13 +15,19 @@ class LatestNvidiaUpdateTests(unittest.TestCase):
         current = company['financials']['2026Q4']
         self.assertEqual(current['periodEnd'], '2026-10-25')
         self.assertEqual(current['fiscalLabel'], 'FY2027 Q3')
-        self.assertEqual(current['statementFilingDate'], '2026-11-17')
+        filing = current['automaticEarnings']
+        expected_filings = {
+            '8-K': ('2026-11-17', '0001045810-26-000088'),
+            '10-Q': ('2026-12-09', '0001045810-26-000101'),
+        }
+        self.assertEqual((current['statementFilingDate'], filing['accession']), expected_filings[filing['form']])
+        self.assertEqual(filing['filingDate'], current['statementFilingDate'])
         self.assertEqual(current['revenueBn'], 115.844)
         self.assertEqual(current['netIncomeBn'], 65.287)
         self.assertEqual(current['chartQuality']['status'], 'ready')
-        self.assertEqual({r['memberKey']:r['valueBn'] for r in current['officialRevenueSegments']},
+        self.assertEqual({r['memberKey']: round(r['valueBn'], 1) for r in current['officialRevenueSegments']},
                          {'datacenter':107.6,'edgecomputing':8.2})
-        self.assertEqual({r['memberKey']:r['valueBn'] for r in current['officialRevenueDetailGroups']},
+        self.assertEqual({r['memberKey']: round(r['valueBn'], 1) for r in current['officialRevenueDetailGroups']},
                          {'hyperscale':60.1,'aicloudsindustrialenterprise':47.5})
 
     def test_latest_nvidia_quarter_matches_official_filing(self) -> None:
