@@ -257,3 +257,64 @@ test('background normalization preserves original artwork when it would erase a 
   assert.equal(normalized.dataUrl,ctx.originalAsset.dataUrl);
   assert.equal(normalized.mime,'image/svg+xml');
 });
+
+test('metric history stops at the selection and preserves missing records, currency and margin basis', () => {
+  const ctx = runtime();
+  const series = vm.runInContext(`(() => {
+    const entries = {
+      '2025Q1': {revenueBn:10, grossMarginPct:25},
+      '2025Q2': {revenueBn:8, displayCurrency:'CNY', grossMarginPct:30},
+      '2025Q3': {revenueBn:14, grossProfitLabel:'Other', grossMarginPct:100},
+      '2025Q4': {revenueBn:12, chartQuality:{status:'pending'}},
+      '2026Q1': {quarterKey:'2026Q1', displayCurrency:'USD', displayScaleFactor:.125, revenueBn:160, netMarginPct:-4},
+      '2026Q2': {revenueBn:999}
+    };
+    buildSnapshot = (c, k) => c.financials[k];
+    return EarningsDesk.metricSeries({quarters:Object.keys(entries), financials:entries, dataLoadMode:'latest-only'}, entries['2026Q1']);
+  })()`,ctx);
+  assert.equal(series.length,5);
+  assert.equal(series[0].values.Revenue.value,10,'legacy presets default to the chart currency USD');
+  assert.equal(series[1].values.Revenue.value,null);
+  assert.equal(series[1].values.GrossMargin.value,30);
+  assert.equal(series[2].values.GrossMargin.value,null);
+  assert.equal(series[3].available,false);
+  assert.equal(series[3].values.Revenue.label,'—');
+  assert.equal(series[4].current,true);
+  assert.equal(series[4].values.Revenue.label,'$20.0B');
+  assert.equal(series[4].values.NetMargin.label,'-4.0%');
+});
+
+test('sparklines break at missing observations and do not invent a trend from one point', () => {
+  const {sparkline} = runtime().EarningsDesk;
+  assert.equal(sparkline([null,2,null],'Revenue'),'');
+  assert.doesNotMatch(sparkline([2,2,2],'Revenue'),/NaN|Infinity/);
+  const paths = sparkline([2,3,null,4,1],'Revenue');
+  assert.equal((paths.match(/stroke="currentColor"/g) || []).length,2);
+});
+
+test('preview readouts follow rendered marks without altering the downloadable SVG', () => {
+  const ctx = runtime();
+  ctx.payload = JSON.parse(fs.readFileSync(path.join(ROOT,'data/cache/apple.json'),'utf8'));
+  const result = vm.runInContext(`(() => {
+    applyLoadedCompaniesToState([payload], 'full');
+    state.logoCatalog = {}; state.supplementalComponents = {};
+    const company = getCompany('apple');
+    const snapshot = buildSnapshot(company,company.quarters.at(-1));
+    const {renderIncomeStatementSvg,renderRevenueSegmentBarsSvg} = EarningsVizRuntime.render;
+    const groups = {}, bars = [];
+    const diagram = renderIncomeStatementSvg(snapshot, company, {onNodeGroups: items => Object.assign(groups, items)});
+    const trend = renderRevenueSegmentBarsSvg(snapshot, company, {maxQuarters:8, onSegment: (q,k,v) => bars.push([q.quarterKey,k,v])});
+    return {
+      consistent: diagram === renderIncomeStatementSvg(snapshot, company) &&
+        trend.svg === renderRevenueSegmentBarsSvg(snapshot, company, {maxQuarters:8}).svg,
+      sourceCount: groups.source.length, rendered: (diagram.match(/data-edit-node-visible-id="source-/g) || []).length,
+      count: new Set(bars.map(row=>row[0])).size,
+      sameValues: bars.every(([key,k,v]) => !k || v === trend.history.quarters.find(q=>q.quarterKey===key).segmentMap[k])
+    };
+  })()`,ctx);
+  assert.ok(result.consistent);
+  assert.ok(result.sourceCount > 0);
+  assert.equal(result.sourceCount,result.rendered);
+  assert.equal(result.count,8);
+  assert.ok(result.sameValues);
+});

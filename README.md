@@ -11,7 +11,11 @@ After the merge, the project keeps the original `earnings-image-studio` renderin
 ### Web App
 
 - Interactive browser UI (static HTML/CSS/JS) for company and quarter selection
-- Companies sort by USD market cap, descending, with visible ranks, values and snapshot dates. Market caps refresh automatically at 17:37 New York time on weekdays; missing or invalid values go last
+- Search by company name or ticker with `/`. Use `←` and `→` for reporting periods, `T` for the data table, `F` for fullscreen and `?` for the shortcut list.
+- Select an indicator to compare up to 12 reporting periods ending at the current selection. Missing or incompatible values leave gaps. Tap a period to open its report.
+- Hover or tap a flow node or stacked bar to inspect its value. Zoom from 100% to 300% without changing the exported artwork. The export menu offers standard or 3× PNG, SVG and CSV.
+- Collapse the company list on desktop or open the drawer on mobile. Favorites, sort order and the option to keep a calendar quarter across companies are stored in the browser.
+- By default, companies sort by USD market cap, descending, with visible ranks, values and snapshot dates. Market caps refresh automatically at 17:37 New York time on weekdays; missing or invalid values go last
 - Sankey-style earnings bridge rendering with stable layout templates
 - Revenue segment / detail-group bar visualization
 - Microsoft segment bars retain the complete selected history window: FY2025–FY2026 use the official FY2027 restatement, earlier quarters keep their original categories and colors, followed by current disclosures. Switch to “原始披露” to retain the original history and colors; share a selected basis with `basis=recast` or `basis=reported`. Direct SVG rendering accepts `--bar-basis recast`.

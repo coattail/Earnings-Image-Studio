@@ -5,87 +5,201 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>财报分析工作台 · Earnings Desk</title>
     <meta name="description" content="从营收结构到利润流向，查看全球公司财报、核验数据来源并导出高清图表。" />
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700;800&display=swap"
-      onload="this.onload=null;this.rel='stylesheet'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700;800&display=swap"
-      />
-    </noscript>
-    <link rel="stylesheet" href="style.css?v=34c8890fcf5459f5" />
+    <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css?v=e5e8d57305703f29" />
     <link rel="preload" as="fetch" href="./data/dataset-index.json?v=20261104-fast-startup" crossorigin />
     <link rel="preload" as="fetch" href="./data/logo-index.json?v=20261104-fast-startup" crossorigin />
     <link rel="preload" as="fetch" href="./data/supplemental-components.json?v=20261104-fast-startup" crossorigin />
     <link rel="preload" as="fetch" href="./data/learned-sankey-layouts.json?v=20261104-fast-startup" crossorigin />
     <!-- app scripts:start -->
-    <script defer src="assets/earnings-app.7fa4ea40930d5465.js"></script>
+    <script defer src="assets/earnings-app.d4228ae1cf31846c.js"></script>
     <!-- app scripts:end -->
   </head>
   <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="i-panel" viewBox="0 0 24 24"><path d="M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z M9 4v16"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15.2 15.2 21 21"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.7 2.95 6.02 6.65.95-4.8 4.7 1.13 6.63L12 17.86 6.07 21l1.13-6.63-4.8-4.7 6.65-.95Z"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM7 3v4m10-4v4M3 10h18M7.5 15h.1m4.4 0h.1m4.4 0h.1"/></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2c-5 5-5 15 0 20 5-5 5-15 0-20Z"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M8.8 10.5l6.5-4m-6.5 7 6.5 4M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
+      <symbol id="i-keys" viewBox="0 0 24 24"><path d="M3 5h18q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V6q0-1 1-1ZM6 9h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M8 15.5h8"/></symbol>
+      <symbol id="i-flow" viewBox="0 0 24 24"><path d="M3 4v6m0 5v5M21 4v6m0 5v5M3 7c11 0 7 10 18 10M3 18c11 0 7-11 18-11"/></symbol>
+      <symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 3v17h17M9 15V9m5 6V4m5 11v-4"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16 12-12q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1ZM14 6l4 4"/></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><path d="M4 4h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1V5q0-1 1-1ZM3 10h18M3 15h18M10 10v10"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-source" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H5V2ZM14 2v6h5M9 12h6m-6 4h4"/></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 6h10M4 11h7M4 16h4m10-11v15m-4-4 4 4 4-4"/></symbol>
+    </svg>
     <a class="skip-link" href="#analysis">跳到财报分析</a>
-    <main class="page">
-      <header class="hero">
-        <a class="brand" href="./" aria-label="财报分析工作台首页"><span class="brand-mark" aria-hidden="true">▥</span><span><h1>财报分析工作台</h1><span class="eyebrow">EARNINGS DESK</span></span></a>
-        <div class="header-info"><span id="heroCoverageText" class="subtitle">正在载入公司数据</span></div>
-      </header>
-      <section class="workspace">
-        <aside class="controls" aria-label="公司选择">
-          <button id="mobileCompanyToggle" class="mobile-controls-toggle" type="button" aria-expanded="false" aria-controls="companyPicker">选择公司 <span id="mobileCompanyName">—</span><span aria-hidden="true">⌄</span></button>
-          <div id="companyPicker" class="company-picker">
-            <div class="block-head"><h2>公司</h2><span id="companyCountPill" class="status-pill">—</span></div>
-            <p id="companySortStatus" class="sidebar-note" role="status">按美元市值从高到低排列</p>
-            <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="companySearch" class="asset-search" type="search" placeholder="公司名称或代码" aria-label="搜索公司" autocomplete="off" /></div>
-            <div class="company-filters" role="group" aria-label="公司范围"><button id="allCompaniesBtn" class="filter-btn is-active" type="button" aria-pressed="true">全部公司</button><button id="favoriteCompaniesBtn" class="filter-btn" type="button" aria-pressed="false">我的收藏 <span id="favoriteCount">0</span></button></div>
-            <p id="companyResults" class="sr-only" role="status"></p>
-            <div id="companyList" class="company-list" aria-label="公司列表"></div>
-            <label class="keep-quarter"><input id="keepQuarterCheckbox" type="checkbox" /> 切换公司时保留当前季度</label>
-            <p class="sidebar-note">收藏与浏览偏好保存在本机</p>
+    <div class="workspace">
+      <aside id="companyPicker" class="controls" aria-label="公司选择">
+        <div class="brand-row">
+          <a class="brand" href="./"><img src="favicon.svg?v=2" width="36" height="36" alt="" />
+            <div><h1>财报分析工作台</h1><span>EARNINGS DESK</span></div>
+          </a>
+          <button id="closeDrawer" class="icon-btn" aria-label="关闭公司列表"><svg aria-hidden="true" class="icon close"><use href="#i-close"/></svg></button>
+        </div>
+        <div class="search-wrap"><svg aria-hidden="true" class="icon search"><use href="#i-search"/></svg>
+          <input id="companySearch" type="search" placeholder="搜索公司或股票代码" aria-label="搜索公司" autocomplete="off" aria-keyshortcuts="/" />
+          <kbd>/</kbd>
+        </div>
+        <div class="company-filters" role="group" aria-label="公司范围">
+          <button id="allCompaniesBtn" class="is-active" aria-pressed="true">全部公司 <span id="companyCountPill">—</span></button>
+          <button id="favoriteCompaniesBtn" aria-pressed="false">我的收藏 <span id="favoriteCount">0</span></button>
+        </div>
+        <div class="list-meta">
+          <label class="sort-label"><svg aria-hidden="true" class="icon sort"><use href="#i-sort"/></svg><span id="sortText">市值降序</span><svg aria-hidden="true" class="icon down"><use href="#i-down"/></svg>
+            <select id="companySort" aria-label="公司排序"><option value="cap">市值降序</option><option value="ticker">代码 A–Z</option><option value="periods">财报期数</option></select>
+          </label>
+          <span id="capDate" aria-hidden="true"></span><span id="companySortStatus" class="sr-only" role="status"></span>
+        </div>
+        <p id="companyResults" class="sr-only" role="status"></p>
+        <div id="companyList" class="company-list" aria-label="公司列表"></div>
+        <label class="keep-quarter"><svg aria-hidden="true" class="icon calendar"><use href="#i-calendar"/></svg> 切换公司时保留季度<input type="checkbox" role="switch" id="keepQuarterCheckbox"/></label>
+      </aside>
+      <div class="desk">
+        <header class="topbar">
+          <button id="mobileCompanyToggle" class="icon-btn" aria-controls="companyPicker" aria-expanded="true" aria-label="切换公司列表" title="切换公司列表"><svg aria-hidden="true" class="icon panel"><use href="#i-panel"/></svg><span id="mobileCompanyName">切换公司</span></button>
+          <div class="updated-meta"><span id="toolbarUpdatedLabel">数据更新</span> <time id="toolbarUpdatedAt">—</time></div>
+          <span id="heroCoverageText" class="sr-only"></span>
+          <div class="actions">
+            <button id="shortcutsBtn" class="icon-btn" aria-label="键盘快捷键" title="键盘快捷键 (?)"><svg aria-hidden="true" class="icon keys"><use href="#i-keys"/></svg></button>
+            <label class="language-switch" title="图表语言"><svg aria-hidden="true" class="icon globe"><use href="#i-globe"/></svg><span id="languageText">中文</span><svg aria-hidden="true" class="icon down"><use href="#i-down"/></svg>
+              <select id="languageSelect" aria-label="图表语言"><option value="zh">中文</option><option value="en">English</option></select>
+            </label>
+            <button id="shareViewBtn" class="outline-btn" aria-label="分享视图"><svg aria-hidden="true" class="icon share"><use href="#i-share"/></svg><span>分享</span></button>
+            <details id="exportMenu" class="export-menu">
+              <summary class="primary-btn"><svg aria-hidden="true" class="icon download"><use href="#i-download"/></svg><span>导出<span class="desktop-label">图表</span></span><svg aria-hidden="true" class="icon down"><use href="#i-down"/></svg></summary>
+              <div class="export-options">
+                <p id="exportDimensions">选择导出格式</p>
+                <button id="downloadHdBtn">超清 PNG <span>3× 分辨率</span></button>
+                <button id="downloadPngBtn">标准 PNG <span>原始尺寸</span></button>
+                <button id="downloadSvgBtn">矢量 SVG <span>可编辑图形</span></button>
+                <button id="downloadCsvBtn">数据 CSV <span>当前视图数据</span></button>
+              </div>
+            </details>
           </div>
-        </aside>
-        <section id="analysis" class="chart-zone" aria-label="财报分析" tabindex="-1">
-          <div id="analysisDock" class="analysis-dock">
-          <div class="chart-head"><div class="company-heading"><p id="companyTicker" class="section-kicker">公司财报</p><h2 id="chartTitle">正在准备财报</h2><p id="chartMeta">营收结构 · 利润流向 · 历史趋势</p></div>
-            <div class="chart-head-actions"><button id="shareViewBtn" class="analysis-btn" type="button">↗ 分享视图</button><label class="language-switch" for="languageSelect"><span>图表语言</span><select id="languageSelect" aria-label="图表语言"><option value="zh">中文</option><option value="en">English</option></select></label>
-              <details id="exportMenu" class="export-menu"><summary class="primary-btn">↓ 导出图表</summary><div class="export-options"><p id="exportDimensions">选择导出格式</p><button id="downloadHdBtn" type="button">超清 PNG <span>3× · 适合发布</span></button><button id="downloadPngBtn" type="button">标准 PNG <span>原始画布尺寸</span></button><button id="downloadSvgBtn" type="button">矢量 SVG <span>适合进一步编辑</span></button><button id="downloadCsvBtn" type="button">数据 CSV <span>当前视图的数据</span></button><p>在本机浏览器中生成</p></div></details>
+        </header>
+        <main id="analysis" tabindex="-1">
+          <div id="analysisDock">
+            <div class="chart-head">
+              <div class="identity">
+                <span id="companyMark"></span>
+                <div class="company-heading">
+                  <div class="title-line"><h2 id="chartTitle">正在准备财报</h2><span id="companyTicker"></span></div>
+                  <p class="company-meta"><span id="chartMeta"></span><span id="quarterHint"></span><span id="analysisCurrencyPill"></span></p>
+                </div>
+              </div>
+              <div class="period-picker">
+                <button id="latestQuarterBtn">回到最新</button>
+                <div class="quarter-navigation" role="group" aria-label="季度切换">
+                  <button id="previousQuarterBtn" class="icon-btn" title="前一报告期" aria-label="前一报告期" disabled><svg aria-hidden="true" class="icon left"><use href="#i-left"/></svg></button>
+                  <label class="period-select"><svg aria-hidden="true" class="icon calendar"><use href="#i-calendar"/></svg><strong id="periodText">选择报告期</strong><svg aria-hidden="true" class="icon down"><use href="#i-down"/></svg><select id="quarterSelect" aria-label="季度选择"></select></label>
+                  <button id="nextQuarterBtn" class="icon-btn" title="后一报告期" aria-label="后一报告期" disabled><svg aria-hidden="true" class="icon right"><use href="#i-right"/></svg></button>
+                </div>
+              </div>
+            </div>
+            <div class="kpi-grid" aria-label="本期指标">
+              <button class="kpi-card" data-metric="Revenue" aria-haspopup="dialog" disabled>
+                <span id="kpiRevenueLabel" class="kpi-label">营业收入</span>
+                <strong id="kpiRevenueValue" class="kpi-value">—</strong>
+                <span id="kpiRevenueDelta" class="kpi-delta">—</span>
+                <span id="sparkRevenue" class="spark" aria-hidden="true"></span>
+              </button>
+              <button class="kpi-card" data-metric="GrossMargin" aria-haspopup="dialog" disabled>
+                <span id="kpiGrossMarginLabel" class="kpi-label">毛利率</span>
+                <strong id="kpiGrossMarginValue" class="kpi-value">—</strong>
+                <span id="kpiGrossMarginDelta" class="kpi-delta">—</span>
+                <span id="sparkGrossMargin" class="spark" aria-hidden="true"></span>
+              </button>
+              <button class="kpi-card" data-metric="OperatingMargin" aria-haspopup="dialog" disabled>
+                <span id="kpiOperatingMarginLabel" class="kpi-label">营业利润率</span>
+                <strong id="kpiOperatingMarginValue" class="kpi-value">—</strong>
+                <span id="kpiOperatingMarginDelta" class="kpi-delta">—</span>
+                <span id="sparkOperatingMargin" class="spark" aria-hidden="true"></span>
+              </button>
+              <button class="kpi-card" data-metric="NetMargin" aria-haspopup="dialog" disabled>
+                <span id="kpiNetMarginLabel" class="kpi-label">净利率</span>
+                <strong id="kpiNetMarginValue" class="kpi-value">—</strong>
+                <span id="kpiNetMarginDelta" class="kpi-delta">—</span>
+                <span id="sparkNetMargin" class="spark" aria-hidden="true"></span>
+              </button>
             </div>
           </div>
-          <div class="period-bar"><div class="period-picker"><label class="sr-only" for="quarterSelect">选择报告期</label><select id="quarterSelect" aria-label="季度选择"></select><div class="quarter-navigation" role="group" aria-label="季度切换"><button id="previousQuarterBtn" class="icon-btn" type="button" title="前一报告期" aria-label="前一报告期" disabled>←</button><button id="nextQuarterBtn" class="icon-btn" type="button" title="后一报告期" aria-label="后一报告期" disabled>→</button><button id="latestQuarterBtn" class="text-btn" type="button">回到最新</button></div></div><p id="quarterHint" class="analysis-hint">—</p></div>
-          <div class="preview-toolbar"><span><span id="toolbarCompany">—</span></span><span><span id="toolbarQuarter">—</span></span><span>显示币种 <strong id="analysisCurrencyPill">—</strong></span><span class="updated-meta"><span id="toolbarUpdatedLabel">数据集更新</span> <time id="toolbarUpdatedAt">—</time></span></div>
-          <details id="metricsDetails" class="metrics-details"><summary><strong>本期指标与摘要</strong><span id="metricsSummary">—</span><span class="metrics-toggle-label">展开</span></summary><div class="metrics-content">
-          <div class="kpi-grid">
-            <article class="kpi-card"><span class="kpi-label">营收</span><strong id="kpiRevenueValue" class="kpi-value">—</strong><p id="kpiRevenueDelta" class="kpi-delta">—</p></article>
-            <article class="kpi-card"><span id="kpiGrossMarginLabel" class="kpi-label">毛利率</span><strong id="kpiGrossMarginValue" class="kpi-value">—</strong><p id="kpiGrossMarginDelta" class="kpi-delta">—</p></article>
-            <article class="kpi-card"><span class="kpi-label">经营利润率</span><strong id="kpiOperatingMarginValue" class="kpi-value">—</strong><p id="kpiOperatingMarginDelta" class="kpi-delta">—</p></article>
-            <article class="kpi-card"><span class="kpi-label">净利率</span><strong id="kpiNetMarginValue" class="kpi-value">—</strong><p id="kpiNetMarginDelta" class="kpi-delta">—</p></article>
-          </div>
-          <div id="insightStrip" class="insight-strip" aria-label="本期数据速览"></div>
-          </div></details>
-          </div>
           <section id="chartPanel" class="chart-panel" aria-label="图表与数据">
-            <div class="view-toolbar"><div class="view-tabs" role="group" aria-label="图表类型"><button id="sankeyTab" class="view-tab is-active" type="button" aria-pressed="true">利润流向</button><button id="barsTab" class="view-tab" type="button" aria-pressed="false">营收趋势</button></div><div class="view-tools"><label id="barBasisLabel" class="range-label" hidden>口径 <select id="barBasisSelect" aria-label="分部历史口径"><option value="recast">最新口径重列</option><option value="reported">原始披露</option></select></label><label id="historyRangeLabel" class="range-label" hidden>范围 <select id="historyRangeSelect" aria-label="历史报告期范围"><option value="8">近 8 期</option><option value="12">近 12 期</option><option value="30" selected>近 30 期</option></select></label><div id="chartEditGroup" class="chart-edit-group"><button id="editImageBtn" class="text-btn" type="button">编辑排版</button></div><button id="dataViewBtn" class="text-btn" type="button" aria-pressed="false">数据表</button><button id="fullscreenBtn" class="text-btn" type="button">全屏查看</button></div></div>
+            <div class="view-toolbar">
+              <div class="view-tabs" role="group" aria-label="图表类型">
+                <button id="sankeyTab" class="view-tab is-active" aria-pressed="true"><svg aria-hidden="true" class="icon flow"><use href="#i-flow"/></svg> 利润流向</button>
+                <button id="barsTab" class="view-tab" aria-pressed="false"><svg aria-hidden="true" class="icon bars"><use href="#i-bars"/></svg> 营收趋势</button>
+              </div>
+              <div class="view-tools">
+                <label id="barBasisLabel" hidden><select id="barBasisSelect" aria-label="分部历史口径"><option value="recast">最新口径重列</option><option value="reported">原始披露</option></select></label>
+                <label id="historyRangeLabel" hidden><select id="historyRangeSelect" aria-label="历史报告期范围"><option value="8">近 8 期</option><option value="12">近 12 期</option><option value="30" selected>近 30 期</option></select></label>
+                <div id="chartEditGroup"><button id="editImageBtn" class="tool-btn"><svg aria-hidden="true" class="icon edit"><use href="#i-edit"/></svg><span>编辑排版</span></button></div>
+                <button id="dataViewBtn" class="tool-btn" aria-pressed="false"><svg aria-hidden="true" class="icon table"><use href="#i-table"/></svg><span>数据表</span></button>
+                <div id="zoomControls" role="group" aria-label="图表缩放">
+                  <button id="zoomOut" class="icon-btn" aria-label="缩小图表" title="缩小"><svg aria-hidden="true" class="icon minus"><use href="#i-minus"/></svg></button>
+                  <button id="zoomReset" title="适应宽度" aria-label="适应宽度">100%</button>
+                  <button id="zoomChartBtn" class="icon-btn" title="放大" aria-label="放大图表"><svg aria-hidden="true" class="icon plus"><use href="#i-plus"/></svg></button>
+                </div>
+                <button id="fullscreenBtn" class="icon-btn" aria-label="全屏查看" title="全屏查看"><svg aria-hidden="true" class="icon expand"><use href="#i-expand"/></svg></button>
+              </div>
+            </div>
             <button id="chartModeToggleBtn" type="button" hidden aria-hidden="true" tabindex="-1">切换图表</button>
             <div id="editingActions" class="editing-actions" hidden><span>拖动节点调整位置 · 自动保存到本机</span><button id="undoEditBtn" class="text-btn" type="button" disabled>撤销</button><button id="redoEditBtn" class="text-btn" type="button" disabled>重做</button><button id="resetImageBtn" class="text-btn" type="button" disabled>重置排版</button></div>
-            <div id="chartError" class="chart-error" hidden role="alert"><strong>暂时无法显示这份财报</strong><p id="chartErrorText"></p><button id="retryRenderBtn" class="analysis-btn" type="button">重新加载</button></div>
-            <div id="mobileProfitChain" class="mobile-profit-chain"></div>
-            <div class="preview-stage"><button id="zoomChartBtn" class="mobile-preview-toggle" type="button" aria-pressed="false">放大图表 · 可左右滑动</button><div id="previewCanvas" class="preview-canvas"><div id="chartOutput" class="chart-output"><div class="loading-placeholder"><span class="loading-orbit"></span><p>正在加载财报数据…</p></div></div></div></div>
+            <div id="chartError" class="chart-error" hidden role="alert"><strong>暂时无法显示这份财报</strong><p id="chartErrorText"></p><button id="availablePeriodBtn" class="primary-btn" hidden>查看最近可用财报</button>
+              <button id="errorTrendBtn" class="text-btn" hidden>查看营收趋势</button>
+              <button id="retryRenderBtn" class="analysis-btn" type="button">重新加载</button></div>
+            <div class="preview-stage">
+              <div id="previewCanvas" class="preview-canvas" tabindex="0" aria-label="财报图表，放大后可滚动查看">
+                <div id="chartOutput" class="chart-output"><div class="loading-placeholder">正在加载财报数据…</div></div>
+              </div>
+            </div>
+            <div id="chartTip" hidden></div>
             <div id="dataTablePanel" class="data-table-panel" hidden><div id="dataTableOutput" class="table-wrap" tabindex="0" aria-label="财报数据表，可横向滚动"></div><p id="dataTableNote" class="analysis-hint"></p></div>
             <div class="chart-caption"><span id="chartCaption">从业务营收，看到成本与利润的流向</span><button id="openSourcesBtn" class="text-btn" type="button">查看数据依据 ↗</button></div>
           </section>
-          <details id="sourceDetails" class="source-details"><summary><span><span class="source-icon" aria-hidden="true">↗</span><strong>数据依据与口径</strong><span id="sourceSummary" class="source-summary">正在整理来源</span></span><span class="details-chevron" aria-hidden="true">⌄</span></summary><div class="source-content"><div id="sourceOverview" class="source-overview"></div><div id="sourceLinks" class="source-links"></div><div id="sourceWarnings" class="source-warnings"></div><details class="diagnostics-details"><summary>查看解析记录与字段来源</summary><div id="fieldSourceTable" class="table-wrap" tabindex="0"></div><p id="diagnosticsNote" class="analysis-hint"></p></details></div></details>
-          <div class="detail-grid" hidden aria-hidden="true"><span id="detailSegmentCount"></span><span id="detailSegmentNote"></span><span id="detailStatementSummary"></span><span id="detailStatementNote"></span><span id="detailSourceTitle"></span><span id="detailSourceNote"></span><span id="footnoteText"></span></div>
+          <section class="insights" aria-label="本期摘要">
+            <div id="mobileProfitChain"></div>
+            <div id="insightStrip"></div>
+          </section>
+          <details id="sourceDetails" class="source-details"><summary><span><span class="source-icon" aria-hidden="true"><svg aria-hidden="true" class="icon source"><use href="#i-source"/></svg></span><strong>数据依据与口径</strong><span id="sourceSummary" class="source-summary">正在整理来源</span></span><span class="details-chevron" aria-hidden="true"><svg aria-hidden="true" class="icon down"><use href="#i-down"/></svg></span></summary><div class="source-content"><div id="sourceOverview" class="source-overview"></div><div id="sourceLinks" class="source-links"></div><div id="sourceWarnings" class="source-warnings"></div><details class="diagnostics-details"><summary>查看解析记录与字段来源</summary><div id="fieldSourceTable" class="table-wrap" tabindex="0"></div><p id="diagnosticsNote" class="analysis-hint"></p></details></div></details>
+          <span hidden id="toolbarCompany"></span><span hidden id="toolbarQuarter"></span><div class="detail-grid" hidden aria-hidden="true"><span id="detailSegmentCount"></span><span id="detailSegmentNote"></span><span id="detailStatementSummary"></span><span id="detailStatementNote"></span><span id="detailSourceTitle"></span><span id="detailSourceNote"></span><span id="footnoteText"></span></div>
           <footer class="workspace-footer"><p id="statusText" class="status" role="status" aria-live="polite">正在加载数据…</p><span>金额与比例可能因四舍五入存在尾差</span></footer>
-        </section>
-      </section>
-    </main>
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-    <dialog id="shareDialog" class="share-dialog"><form method="dialog"><button class="dialog-close text-btn" aria-label="关闭">×</button><h2>分享当前视图</h2><p id="shareHelp">复制链接后，可恢复当前公司、报告期和图表设置。</p><label for="shareUrl">视图链接</label><input id="shareUrl" type="text" readonly /><button id="copyShareBtn" class="primary-btn" type="button">复制链接</button><p class="analysis-hint">本地预览链接仅能在运行预览的电脑上打开。</p></form></dialog>
+        </main>
+      </div>
+    </div>
+    <dialog id="drawer" aria-label="切换公司"></dialog>
+    <dialog id="shortcuts" class="modal" aria-labelledby="keysTitle">
+      <form method="dialog"><button class="dialog-close icon-btn" aria-label="关闭"><svg aria-hidden="true" class="icon close"><use href="#i-close"/></svg></button></form>
+      <h2 id="keysTitle">键盘快捷键</h2>
+      <div>搜索公司 <kbd>/</kbd></div><div>上一期 / 下一期 <span><kbd>←</kbd> <kbd>→</kbd></span></div>
+      <div>切换图表与数据表 <kbd>T</kbd></div><div>全屏查看 <kbd>F</kbd></div>
+      <div>编辑时撤销 / 重做 <span><kbd>⌘ / Ctrl</kbd> + <kbd>Z</kbd> / <kbd>⇧ Z</kbd></span></div>
+      <div>显示快捷键 <kbd>?</kbd></div>
+    </dialog>
+    <dialog id="metricDialog" class="modal" aria-labelledby="metricTitle">
+      <form method="dialog"><button class="dialog-close icon-btn" aria-label="关闭"><svg aria-hidden="true" class="icon close"><use href="#i-close"/></svg></button></form>
+      <h2 id="metricTitle"></h2>
+      <p id="metricNote"></p>
+      <div id="metricRows"></div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <dialog id="shareDialog" class="modal" aria-labelledby="shareTitle">
+      <form method="dialog"><button class="dialog-close icon-btn" aria-label="关闭"><svg aria-hidden="true" class="icon close"><use href="#i-close"/></svg></button>
+        <h2 id="shareTitle">分享当前视图</h2><p id="shareHelp"></p>
+        <input id="shareUrl" type="text" aria-label="视图链接" readonly />
+        <button id="copyShareBtn" class="primary-btn" type="button">复制链接</button>
+      </form>
+    </dialog>
   </body>
 </html>

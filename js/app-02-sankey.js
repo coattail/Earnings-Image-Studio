@@ -8746,6 +8746,12 @@ function renderPixelReplicaSvg(snapshot, geometryOptions = {}) {
       scaleY(10)
     ),
   ].filter(Boolean);
+  // Give the interactive preview the final node order without changing exported SVGs.
+  geometryOptions.onNodeGroups?.({
+    source: sources, "left-detail": leftDetailRenderSlices.map(slice => slice.item),
+    "cost-breakdown": costBreakdown, opex: opexItems, positive: positiveAdjustments,
+    deduction: belowOperatingItems,
+  });
   return renderReplicaSvgMarkup({
     autoLayoutOffsetForNode, background, balancedPositiveTop, belowLabelX,
     belowOperatingItems, chartBottomLimit, coreNetHeight, coreNetTargetHeight,
