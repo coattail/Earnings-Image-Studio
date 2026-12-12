@@ -3441,7 +3441,8 @@ function syncEditModeUi(snapshot = state.currentSnapshot) {
   }
   if (refs.editImageBtn) {
     refs.editImageBtn.disabled = !editable;
-    refs.editImageBtn.textContent = state.editor.enabled && editable ? "完成编辑" : "编辑图片";
+    const label = refs.editImageBtn.querySelector?.("span") || refs.editImageBtn;
+    label.textContent = state.editor.enabled && editable ? "完成编辑" : "编辑排版";
     refs.editImageBtn.classList.toggle("is-active", !!(state.editor.enabled && editable));
   }
   if (refs.resetImageBtn) {

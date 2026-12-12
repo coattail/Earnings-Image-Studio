@@ -140,54 +140,6 @@ function loadReferenceOverlayFile(file) {
   reader.readAsDataURL(file);
 }
 
-function setKpiDelta(node, text, deltaValue = null) {
-  if (!node) return;
-  node.classList.remove("is-positive", "is-negative", "is-neutral");
-  const normalizedText = String(text || "").trim();
-  if (!normalizedText || normalizedText === "-") {
-    node.textContent = currentChartLanguage() === "en" ? "No signal" : "暂无信号";
-    node.classList.add("is-neutral");
-    return;
-  }
-  node.textContent = normalizedText;
-  if (deltaValue === null || deltaValue === undefined || Number.isNaN(Number(deltaValue))) {
-    node.classList.add("is-neutral");
-    return;
-  }
-  const numeric = Number(deltaValue);
-  if (numeric > 0.05) {
-    node.classList.add("is-positive");
-  } else if (numeric < -0.05) {
-    node.classList.add("is-negative");
-  } else {
-    node.classList.add("is-neutral");
-  }
-}
-
-function updateKpiStrip(snapshot) {
-  if (refs.kpiRevenueValue) refs.kpiRevenueValue.textContent = formatBillions(snapshot?.revenueBn);
-  const revenueYoyLabel = formatGrowthMetric(snapshot?.revenueYoyPct, "yoy");
-  const revenueQoqLabel = formatGrowthMetric(snapshot?.revenueQoqPct, "qoq");
-  const revenueDelta = [revenueYoyLabel, revenueQoqLabel].filter(Boolean).join(" · ");
-  const revenueToneValue =
-    snapshot?.revenueYoyPct !== null && snapshot?.revenueYoyPct !== undefined
-      ? safeNumber(snapshot.revenueYoyPct, null)
-      : safeNumber(snapshot?.revenueQoqPct, null);
-  setKpiDelta(refs.kpiRevenueDelta, revenueDelta, revenueToneValue);
-
-  if (refs.kpiGrossMarginValue) refs.kpiGrossMarginValue.textContent = formatPct(snapshot?.grossMarginPct);
-  const grossDeltaValue = safeNumber(snapshot?.grossMarginYoyDeltaPp, null);
-  setKpiDelta(refs.kpiGrossMarginDelta, formatPp(grossDeltaValue, "yoy"), grossDeltaValue);
-
-  if (refs.kpiOperatingMarginValue) refs.kpiOperatingMarginValue.textContent = formatPct(snapshot?.operatingMarginPct);
-  const operatingDeltaValue = safeNumber(snapshot?.operatingMarginYoyDeltaPp, null);
-  setKpiDelta(refs.kpiOperatingMarginDelta, formatPp(operatingDeltaValue, "yoy"), operatingDeltaValue);
-
-  if (refs.kpiNetMarginValue) refs.kpiNetMarginValue.textContent = formatPct(snapshot?.netMarginPct);
-  const netDeltaValue = safeNumber(snapshot?.netMarginYoyDeltaPp, null);
-  setKpiDelta(refs.kpiNetMarginDelta, formatPp(netDeltaValue, "yoy"), netDeltaValue);
-}
-
 function updateAnalysisSignalStrip(snapshot, company, isBarMode, viewPayload = null) {
   if (!refs.analysisQualityPill && !refs.analysisSourcePill && !refs.analysisCurrencyPill) return;
   const quarterEntry = company?.financials?.[snapshot?.quarterKey] || null;
@@ -239,7 +191,6 @@ function updateMeta(snapshot, company, viewPayload = null) {
   refs.toolbarQuarter.textContent = `${snapshot.quarterKey} · ${snapshot.fiscalLabel || "-"}`;
   updateDatasetTimestampUi();
   updateAnalysisSignalStrip(snapshot, company, isBarMode, viewPayload);
-  updateKpiStrip(snapshot);
 
   if (isBarMode) {
     const history = viewPayload?.history || null;
@@ -426,10 +377,12 @@ async function renderCurrent() {
     snapshot.editModeEnabled = state.editor.enabled;
     state.currentSnapshot = snapshot;
     let barHistory = null;
+    const marks = { groups: {}, segments: [] };
     const isBarsMode = currentChartViewMode() === "bars";
     if (isBarsMode) {
       const barRenderResult = EarningsVizRuntime.render.renderRevenueSegmentBarsSvg(snapshot, company, {
         maxQuarters: state.historyRange || 30,
+        onSegment: (quarter, key, value) => marks.segments.push({ quarter, key, value }),
         basis: canUseRecastBarHistory(company, snapshot.quarterKey) ? state.barHistoryBasis : "reported",
       });
       refs.chartOutput.innerHTML = barRenderResult.svg;
@@ -437,7 +390,9 @@ async function renderCurrent() {
       refineRenderedBarChartLogoPlacement(refs.chartOutput?.querySelector("svg"));
       barHistory = barRenderResult.history;
     } else {
-      refs.chartOutput.innerHTML = EarningsVizRuntime.render.renderIncomeStatementSvg(snapshot, company);
+      refs.chartOutput.innerHTML = EarningsVizRuntime.render.renderIncomeStatementSvg(snapshot, company, {
+        onNodeGroups: groups => { marks.groups = groups; },
+      });
       if (snapshot.mode === "pixel-replica" || snapshot.mode === "replica-template") {
         const canvas = EarningsVizRuntime.layout.snapshotCanvasSize(snapshot);
         refs.chartOutput.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
@@ -451,7 +406,7 @@ async function renderCurrent() {
     updateMeta(snapshot, company, { history: barHistory });
     updateCalibrationUi(snapshot, company);
     bindInteractiveEditor(snapshot);
-    globalThis.EarningsDesk?.refresh(snapshot, company, barHistory);
+    globalThis.EarningsDesk?.refresh(snapshot, company, barHistory, marks);
     setStatus(
       currentChartViewMode() === "bars"
         ? `已更新 ${company.nameEn} ${quarterKey} 分部趋势图。`

@@ -1,8 +1,8 @@
-function renderIncomeStatementSvg(snapshot, company) {
+function renderIncomeStatementSvg(snapshot, company, options = {}) {
   const issue = chartPublicationIssue(company, snapshot.quarterKey);
   if (issue) throw new Error(issue);
   if (snapshot.mode === "pixel-replica" || snapshot.mode === "replica-template") {
-    return renderPixelReplicaSvg(snapshot);
+    return renderPixelReplicaSvg(snapshot, options);
   }
   const width = 1600;
   const height = 900;

@@ -853,6 +853,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
       const isBottom = segmentIndex === 0;
       const isTop = segmentIndex === activeKeys.length - 1;
       const fillColor = history.colorBySegment[segmentKey] || "#1CA1E2";
+      options.onSegment?.(quarter, segmentKey, valueBn);
       svg += stackedBarSegmentElement(
         x,
         y,
@@ -875,6 +876,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
       cursorBottom = y;
     });
     if (!activeKeys.length) {
+      options.onSegment?.(quarter, null, null);
       const placeholderHeight = 8;
       const placeholderY = baselineY - placeholderHeight;
       svg += `<rect x="${x.toFixed(2)}" y="${placeholderY.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${placeholderHeight.toFixed(

@@ -24,7 +24,7 @@
     "missing-net-income": "缺少净利润",
   };
   const ui = {
-    favorites: new Set(), onlyFavorites: false, table: false, busy: true,
+    favorites: new Set(), onlyFavorites: false, sort: "cap", zoom: 100, table: false, busy: true,
     history: null, rows: [], headers: [], snapshot: null, company: null,
     undo: {}, redo: {}, toastTimer: null, initialized: false, exportBusy: false,
   };
@@ -66,7 +66,7 @@
       view: currentChartViewMode(), lang: currentChartLanguage(),
       range: state.historyRange || 30, basis: state.barHistoryBasis || "recast", table: ui.table,
     };
-    writeStorage(STORAGE_KEY, { ...selection, favorites: [...ui.favorites], keepQuarter: !!state.keepQuarterOnCompanySwitch });
+    writeStorage(STORAGE_KEY, { ...selection, favorites: [...ui.favorites], sort: ui.sort, keepQuarter: !!state.keepQuarterOnCompanySwitch });
     try {
       const url = new URL(globalScope.location.href);
       url.searchParams.set("company", selection.company);
@@ -106,6 +106,8 @@
     state.barHistoryBasis = selection.basis;
     state.keepQuarterOnCompanySwitch = saved.keepQuarter === true;
     ui.table = selection.table;
+    ui.sort = ["ticker", "periods"].includes(saved.sort) ? saved.sort : "cap";
+    if ($("companySort")) $("companySort").value = ui.sort;
     ui.favorites = new Set((Array.isArray(saved.favorites) ? saved.favorites : []).filter((id) => typeof id === "string" && getCompany(id)));
     if ($("historyRangeSelect")) $("historyRangeSelect").value = String(state.historyRange);
     if ($("barBasisSelect")) $("barBasisSelect").value = state.barHistoryBasis;
@@ -118,25 +120,48 @@
     if (!(cap > 0)) return "市值暂无";
     return `市值 $${decimal(cap / (cap >= 1e12 ? 1e12 : 1e9), 2)}${cap >= 1e12 ? "T" : "B"}`;
   }
+  function companyMark(company) {
+    const color = /^#[0-9a-f]{6}$/i.test(company.brand?.primary || "") ? company.brand.primary : "#465eea";
+    const asset = getLogoAsset(company.id);
+    const logoUrl = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(asset?.dataUrl || "") ? asset.dataUrl :
+      (/^\.\/data\/logos\/[a-f0-9]+\.(?:svg|png|jpg|webp)$/.test(asset?.previewUrl || "") ? asset.previewUrl : null);
+    const wordmark = number(asset?.width) > number(asset?.height) * 2;
+    return `<span class="company-avatar${logoUrl ? " has-logo" : ""}" style="--avatar-color:${color};--avatar-bg:${color}12" aria-hidden="true">${logoUrl ? `<img class="company-logo${wordmark ? " is-wordmark" : ""}" src="${esc(logoUrl)}" alt="" decoding="async" loading="lazy" />` : ""}<span class="company-logo-fallback">${esc(String(company.ticker).slice(0, 3))}</span></span>`;
+  }
+  function periodCount(company) { return company.coverage?.quarterCount || company.quarters?.length || 0; }
   function renderCompanyList() {
     if (!refs.companyList) return;
     const search = String(refs.companySearch?.value || "").trim().toLowerCase();
     const matches = companies().filter((company) => (!ui.onlyFavorites || ui.favorites.has(company.id)) && (!search || companySearchValue(company).includes(search)));
+    if (ui.sort === "ticker") matches.sort((a, b) => String(a.ticker).localeCompare(String(b.ticker), "en"));
+    if (ui.sort === "periods") matches.sort((a, b) => periodCount(b) - periodCount(a));
+    if ($("sortText")) $("sortText").textContent = $("companySort").selectedOptions[0].textContent;
+    if ($("companyCountPill")) $("companyCountPill").textContent = companies().length;
     state.filteredCompanyIds = matches.map((company) => company.id);
     refs.companyList.innerHTML = matches.length ? matches.map((company) => {
       const active = company.id === state.selectedCompanyId;
       const favorite = ui.favorites.has(company.id);
-      const color = /^#[0-9a-f]{6}$/i.test(company.brand?.primary || "") ? company.brand.primary : "#376e67";
       const name = company.nameZh || company.nameEn || company.ticker;
-      const asset = getLogoAsset(company.id);
-      const logoUrl = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(asset?.dataUrl || "") ? asset.dataUrl :
-        (/^\.\/data\/logos\/[a-f0-9]+\.(?:svg|png|jpg|webp)$/.test(asset?.previewUrl || "") ? asset.previewUrl : null);
-      const wordmark = number(asset?.width) > number(asset?.height) * 2;
-      const avatar = `<span class="company-avatar${logoUrl ? " has-logo" : ""}" style="--avatar-color:${color};--avatar-bg:${color}12" aria-hidden="true">${logoUrl ? `<img class="company-logo${wordmark ? " is-wordmark" : ""}" src="${esc(logoUrl)}" alt="" decoding="async" loading="lazy" />` : ""}<span class="company-logo-fallback">${esc(String(company.ticker).slice(0, 3))}</span></span>`;
-      return `<div class="company-row${active ? " is-active" : ""}"><button class="company-card" type="button" data-company-id="${esc(company.id)}" aria-pressed="${active}">${avatar}<span class="company-info"><span class="company-title">${esc(name)}</span><span class="company-subtitle">#${company.rank}<span class="dot">·</span>${esc(company.ticker)}<span class="dot">·</span>${company.coverage?.quarterCount || company.quarters?.length || 0} 期财报</span><span class="company-subtitle company-market-cap" title="${esc(company.marketCapAsOf ? `美元市值 · ${company.marketCapAsOf} · ${company.marketCapSource || ""}` : "暂无可用美元市值")}">${marketCapLabel(company)}</span></span></button><button class="favorite-btn${favorite ? " is-favorite" : ""}" type="button" data-favorite-id="${esc(company.id)}" aria-label="${favorite ? "取消收藏" : "收藏"}${esc(name)}" aria-pressed="${favorite}">${favorite ? "★" : "☆"}</button></div>`;
+      const cap = marketCapLabel(company);
+      const detail = `${periodCount(company)} 期财报 · ${cap}${company.marketCapAsOf ? ` · 美元市值 · ${company.marketCapAsOf} · ${company.marketCapSource || ""}` : ""}`;
+      return `<div class="company-row${active ? " is-active" : ""}">
+        <button class="company-card" type="button" data-company-id="${esc(company.id)}" aria-pressed="${active}" title="${esc(name)} · ${esc(detail)}">
+          <span class="rank">#${company.rank}</span>${companyMark(company)}
+          <span class="company-info"><strong>${esc(name)}</strong><span>${esc(company.ticker)}</span></span>
+          <span class="cap">${ui.sort === "periods" ? `${periodCount(company)} 期` : cap.replace("市值 ", "")}</span>
+        </button>
+        <button class="favorite-btn" type="button" data-favorite-id="${esc(company.id)}" aria-label="${favorite ? "取消收藏" : "收藏"}${esc(name)}" aria-pressed="${favorite}">
+          <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+        </button></div>`;
     }).join("") : `<div class="empty-companies"><strong>${search ? "没有找到匹配公司" : "还没有收藏公司"}</strong><p>${search ? "试试中文名、英文名或股票代码" : "点击公司旁的 ☆，建立常看列表"}</p><button type="button" data-clear-filters>查看全部公司</button></div>`;
+    if (!ui.listReady && matches.length) {
+      ui.listReady = true;
+      const active = refs.companyList.querySelector?.(".company-row.is-active");
+      if (active) active.scrollIntoView({ block: "nearest" });
+    }
     const dates = [...new Set(companies().map(company => company.marketCapAsOf).filter(Boolean))].sort();
-    if ($("companySortStatus")) $("companySortStatus").textContent = `市值降序${dates.length ? ` · 更新 ${dates[0]}${dates.length > 1 ? `—${dates.at(-1)}` : ""}` : " · 暂无市值数据"}`;
+    if ($("companySortStatus")) $("companySortStatus").textContent = `${$("sortText")?.textContent || "市值降序"}${dates.length ? ` · 更新 ${dates[0]}${dates.length > 1 ? `—${dates.at(-1)}` : ""}` : " · 暂无市值数据"}`;
+    if ($("capDate")) $("capDate").textContent = dates.length ? "市值更新 " + dates.at(-1) : "市值暂无";
     if ($("companyResults")) $("companyResults").textContent = `找到 ${matches.length} 家公司`;
     if ($("favoriteCount")) $("favoriteCount").textContent = ui.favorites.size;
     ["allCompaniesBtn", "favoriteCompaniesBtn"].forEach((id, index) => {
@@ -151,16 +176,12 @@
       node.setAttribute("aria-pressed", String(active));
       node.closest(".company-row")?.classList.toggle("is-active", active);
     });
-    if ($("mobileCompanyName")) $("mobileCompanyName").textContent = getCompany(state.selectedCompanyId)?.nameZh || "选择公司";
-    if (globalScope.matchMedia?.("(max-width: 760px)").matches) {
-      document.querySelector(".controls")?.classList.remove("is-open");
-      $("mobileCompanyToggle")?.setAttribute("aria-expanded", "false");
-    }
   }
   function setBusy(busy) {
     ui.busy = busy;
     $("chartPanel")?.setAttribute("aria-busy", String(busy));
-    document.querySelector(".chart-zone")?.classList.toggle("is-loading", busy);
+    $("analysis")?.classList.toggle("is-loading", busy);
+    if (busy && $("chartTip")) $("chartTip").hidden = true;
     syncExportButtons();
   }
   function syncExportButtons() {
@@ -172,7 +193,13 @@
     ui.snapshot = null; ui.rows = []; ui.headers = [];
     state.currentSnapshot = null;
     const selected = getCompany(state.selectedCompanyId);
-    if (selected && refs.chartTitle) refs.chartTitle.textContent = `${selected.nameZh || selected.nameEn} · ${state.selectedQuarter || "报告期"}`;
+    ui.company = selected;
+    ui.history = null;
+    if (selected) {
+      updateHeading(selected, state.selectedQuarter);
+      syncViews();
+      persist();
+    } else if (refs.chartTitle) refs.chartTitle.textContent = "数据载入失败";
     if (refs.chartMeta) refs.chartMeta.textContent = "数据暂不可用";
     setBusy(false);
     if ($("chartError")) $("chartError").hidden = false;
@@ -180,12 +207,19 @@
     document.querySelector(".preview-stage")?.setAttribute("hidden", "");
     for (const id of ["dataTablePanel", "mobileProfitChain", "sourceDetails"]) if ($(id)) $(id).hidden = true;
     if ($("insightStrip")) $("insightStrip").innerHTML = "";
+    ui.lastMark = null;
+    if ($("analysisCurrencyPill")) $("analysisCurrencyPill").textContent = "—";
+    if ($("availablePeriodBtn")) {
+      const pending = selected?.financials?.[state.selectedQuarter]?.chartQuality?.status === "pending";
+      $("availablePeriodBtn").hidden = !pending;
+      $("retryRenderBtn").hidden = pending;
+      $("errorTrendBtn").hidden = !pending || currentChartViewMode() === "bars";
+    }
+    resetMetrics();
     if ($("dataTableOutput")) $("dataTableOutput").innerHTML = "";
     ["kpiRevenueValue", "kpiGrossMarginValue", "kpiOperatingMarginValue", "kpiNetMarginValue", "kpiRevenueDelta", "kpiGrossMarginDelta", "kpiOperatingMarginDelta", "kpiNetMarginDelta"].forEach((id) => { if ($(id)) $(id).textContent = "—"; });
   }
-  function chartTitle(snapshot, company) {
-    return `${company.nameZh || company.nameEn} · ${snapshot.fiscalLabel || snapshot.quarterKey}`;
-  }
+
   function insights(snapshot) {
     const result = [];
     const yoy = number(snapshot.revenueYoyPct);
@@ -197,7 +231,7 @@
       result.push(`${esc(label)}占营收 <strong>${percent(top.valueBn / snapshot.revenueBn * 100)}</strong>`);
     }
     const delta = number(snapshot.operatingMarginYoyDeltaPp);
-    if (delta !== null) result.push(`经营利润率同比<strong>${delta >= 0 ? "提高" : "下降"} ${decimal(Math.abs(delta), 1)} 个百分点</strong>`);
+    if (delta !== null) result.push(`营业利润率同比<strong>${delta >= 0 ? "提高" : "下降"} ${decimal(Math.abs(delta), 1)} 个百分点</strong>`);
     return result.slice(0, 3);
   }
   function evidenceWarnings(snapshot, company, history) {
@@ -322,38 +356,195 @@
     toast("当前视图数据已导出为 CSV");
     $("exportMenu").open = false;
   }
-  let fitFrame = 0;
-  function fitChartToWidth() {
-    const canvas = $("previewCanvas");
-    const panel = $("chartPanel");
-    const svg = refs.chartOutput?.querySelector("svg");
-    if (!canvas || !panel || !svg) return;
-    if (globalScope.matchMedia?.("(max-width: 760px)").matches) {
-      delete canvas.dataset.viewportFit;
-      canvas.style.removeProperty("--preview-fit-height");
-      return;
+  function updateHeading(company, key, fiscalLabel) {
+    const entry = company.financials?.[key];
+    $("companyMark").innerHTML = companyMark(company);
+    refs.chartTitle.textContent = company.nameZh || company.nameEn;
+    $("companyTicker").textContent = company.ticker;
+    refs.chartMeta.textContent = company.nameEn;
+    refs.quarterHint.textContent = entry?.periodEnd ? "截至 " + entry.periodEnd : key;
+    refs.quarterHint.title = "自然季度 " + key;
+    $("periodText").textContent = fiscalLabel || entry?.fiscalLabel || key;
+    const latest = renderableQuarterKeys(company).slice().sort().at(-1);
+    $("latestQuarterBtn").disabled = key === latest;
+    $("latestQuarterBtn").textContent = key !== latest ? "回到最新" :
+      (company.latestQuarter > key || company.quarters?.at(-1) > key ? "最新可用" : "最新一期");
+    $("languageText").textContent = currentChartLanguage() === "en" ? "English" : "中文";
+  }
+
+  const metrics = {
+    Revenue: ["revenueBn", "revenueYoyPct"],
+    GrossMargin: ["grossMarginPct", "grossMarginYoyDeltaPp"],
+    OperatingMargin: ["operatingMarginPct", "operatingMarginYoyDeltaPp"],
+    NetMargin: ["netMarginPct", "netMarginYoyDeltaPp"],
+  };
+  function metricValue(snapshot, value, money) {
+    const n = number(value);
+    if (n === null) return "—";
+    if (!money) return formatPct(n);
+    return (n < 0 ? "−" : "") + formatBillionsInCurrency(n * (number(snapshot.displayScaleFactor) || 1), snapshot.displayCurrency || "USD");
+  }
+  function metricSeries(company, snapshot) {
+    const keys = renderableQuarterKeys(company).filter(key => key <= snapshot.quarterKey).sort().slice(-12);
+    return keys.map(key => {
+      const current = key === snapshot.quarterKey;
+      const entry = company.financials?.[key];
+      const data = current ? snapshot : entry?.chartQuality?.status === "pending" ? null : buildSnapshot(company, key);
+      const values = {};
+      for (const [id, [field]] of Object.entries(metrics)) {
+        const money = id === "Revenue";
+        const comparable = data && (!money || (data.displayCurrency || "USD") === (snapshot.displayCurrency || "USD")) &&
+          (id !== "GrossMargin" || (data.grossProfitLabel || "") === (snapshot.grossProfitLabel || ""));
+        const raw = comparable ? number(data[field]) : null;
+        const value = money && raw !== null ? raw * (number(data.displayScaleFactor) || 1) : raw;
+        values[id] = { value, label: metricValue(data, raw, money) };
+      }
+      return { key, label: data?.fiscalLabel || key, values, current, available: !!data };
+    });
+  }
+  function sparkline(values, id) {
+    const valid = values.filter(v => v !== null);
+    if (valid.length < 2) return "";
+    const min = Math.min(...valid), max = Math.max(...valid);
+    const paths = [];
+    let path = [];
+    values.forEach((v, i) => {
+      if (v === null) { path = []; return; }
+      if (!path.length) paths.push(path);
+      path.push([3 + 94 * i / (values.length - 1), max === min ? 21 : 36 - 31 * (v - min) / (max - min)]);
+    });
+    const lines = paths.map(points => {
+      const d = "M" + points.join(" L");
+      const [x, y] = points.at(-1);
+      return `<path d="${d} V44 H${points[0][0]} Z" fill="url(#area${id})"/>
+        <path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <circle cx="${x}" cy="${y}" r="2.6" fill="currentColor"/>`;
+    }).join("");
+    return `<svg viewBox="0 0 101 44"><defs><linearGradient id="area${id}" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+      </linearGradient></defs>${lines}</svg>`;
+  }
+  function resetMetrics() {
+    ui.series = null;
+    for (const card of document.querySelectorAll("[data-metric]")) {
+      card.disabled = true;
+      $("spark" + card.dataset.metric).innerHTML = "";
     }
-    if (ui.table || panel.matches(":fullscreen") || panel.classList.contains("is-expanded")) return;
-    const bounds = canvas.getBoundingClientRect();
-    const viewBox = String(svg.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
-    if (viewBox.length !== 4 || !(viewBox[2] > 0) || !(viewBox[3] > 0) || !(bounds.width > 0)) return;
-    const naturalHeight = bounds.width * viewBox[3] / viewBox[2];
-    // Scale the complete original chart to the available width. Capping its
-    // height to the screen creates side gutters and shrinks every chart mark.
-    canvas.style.setProperty("--preview-fit-height", `${naturalHeight}px`);
-    canvas.dataset.viewportFit = "true";
   }
-  function queueChartFit() {
-    if (fitFrame) return;
-    const schedule = globalScope.requestAnimationFrame || ((fn) => setTimeout(fn, 0));
-    fitFrame = schedule(() => { fitFrame = 0; fitChartToWidth(); });
+  async function refreshMetrics(snapshot, company) {
+    $("kpiGrossMarginLabel").textContent = snapshot.grossProfitLabel ? (/信用/.test(snapshot.grossProfitLabel) ? "信用准备后收入占比" : "费用前收入占比") : "毛利率";
+    $("kpiGrossMarginLabel").classList.toggle("long-label", !!snapshot.grossProfitLabel);
+    for (const [id, [field, change]] of Object.entries(metrics)) {
+      const value = number(snapshot[field]);
+      const qoq = id === "Revenue" && number(snapshot[change]) === null;
+      const delta = number(qoq ? snapshot.revenueQoqPct : snapshot[change]);
+      $("kpi" + id + "Value").textContent = metricValue(snapshot, value, id === "Revenue");
+      const node = $("kpi" + id + "Delta");
+      node.className = "kpi-delta";
+      node.textContent = "暂无可比数据";
+      if (value === null || delta === null) continue;
+      const unit = id === "Revenue" ? "%" : " 个百分点";
+      const trend = delta > 0 ? "↑" : delta < 0 ? "↓" : "";
+      node.innerHTML = `<span>${qoq ? "环比" : "同比"}</span> <b>${trend} ${decimal(Math.abs(delta))}${unit}</b>`;
+      node.classList.add(delta > 0 ? "is-positive" : delta < 0 ? "is-negative" : "is-neutral");
+    }
+    if (ui.series && ui.seriesKey === company.id + snapshot.quarterKey) return;
+    resetMetrics();
+    try {
+      // Load only the selected company's history, after the main chart has rendered.
+      const full = company.dataLoadMode === "latest-only" ? await ensureCompanyHistoricalDataLoaded(company.id) : company;
+      if (ui.snapshot !== snapshot || company.id !== state.selectedCompanyId) return;
+      if (snapshot.quarterKey !== state.selectedQuarter) { requestRenderCurrent(); return; }
+      ui.series = metricSeries(full, snapshot);
+      ui.seriesKey = company.id + snapshot.quarterKey;
+      for (const card of document.querySelectorAll("[data-metric]")) {
+        const id = card.dataset.metric;
+        $("spark" + id).innerHTML = sparkline(ui.series.map(row => row.values[id].value), id);
+        card.disabled = ui.series.length < 2;
+        card.title = card.disabled ? "暂无更多报告期" : "查看最近 " + ui.series.length + " 期，点击报告期可跳转";
+      }
+    } catch (_) {
+      // History can be unavailable while the latest-only view is fully usable.
+      if (ui.snapshot === snapshot) resetMetrics();
+    }
   }
-  function revealChartIfNeeded() {
-    if (globalScope.matchMedia?.("(max-width: 760px)").matches) return;
-    const panel = $("chartPanel");
-    if (!panel || panel.matches(":fullscreen") || panel.classList.contains("is-expanded")) return;
-    const bounds = panel.getBoundingClientRect();
-    if (bounds.top < 0 || bounds.bottom > globalScope.innerHeight + 2) $("analysis")?.scrollIntoView({ block: "start", behavior: "auto" });
+  function openMetric(id) {
+    if (ui.busy || !ui.series) return;
+    $("metricTitle").textContent = refs.chartTitle.textContent + " · " + $("kpi" + id + "Label").textContent;
+    $("metricNote").textContent = "截至所选报告期共 " + ui.series.length + " 期，点击任意一期查看财报。横线表示数据缺失或口径不同。";
+    const max = Math.max(...ui.series.map(row => Math.abs(row.values[id].value)), .00001);
+    $("metricRows").innerHTML = ui.series.slice().reverse().map(row => {
+      const { value, label } = row.values[id];
+      return `<button data-period="${esc(row.key)}" aria-current="${row.current}" ${row.available ? "" : "disabled"}>
+        <span>${esc(row.label)}</span><i><i style="width:${Math.abs(value) / max * 100}%" class="${value < 0 ? "negative" : ""}"></i></i>
+        <strong>${esc(label)}</strong></button>`;
+    }).join("");
+    $("metricDialog").showModal();
+    $("metricDialog").scrollTop = 0;
+  }
+  // Use DOM references only. Hover state and tooltips stay out of SVG downloads.
+  function bindChartTips(snapshot, history, marks) {
+    ui.lastMark = null;
+    const tips = new WeakMap();
+    const fields = {
+      revenue: ["营业收入", snapshot.revenueBn],
+      gross: [snapshot.grossProfitLabel || "毛利润", snapshot.grossProfitBn],
+      cost: [snapshot.costLabel || "营业成本", snapshot.costOfRevenueBn],
+      operating: ["营业利润", snapshot.operatingProfitBn],
+      "operating-expenses": ["营业费用", snapshot.operatingExpensesBn],
+      net: ["净利润", snapshot.netProfitBn],
+    };
+    for (const [group, items] of Object.entries(marks.groups)) {
+      items.forEach((item, i) => {
+        if (item) fields[group + "-" + i] = [item.nameZh || translateBusinessLabelToZh(item.name || "") || item.name, item.valueBn];
+      });
+    }
+    function add(node, label, value, total, currency, period) {
+      if (!label || number(value) === null) return;
+      const share = total > 0 && value !== total ? " · 占营收 " + percent(value / total * 100) : "";
+      tips.set(node, `<span>${esc(period)}</span><strong>${esc(label)}</strong>${esc(currency)} ${decimal(value, 3)}B${share}`);
+    }
+    const outputs = refs.chartOutput;
+    outputs.querySelectorAll("[data-edit-node-visible-id]").forEach(node => {
+      const [name, raw] = fields[node.dataset.editNodeVisibleId] || [];
+      const scale = number(snapshot.displayScaleFactor) || 1;
+      if (number(raw) !== null) add(node, localizeChartPhrase(name), raw * scale, snapshot.revenueBn * scale, snapshot.displayCurrency || "USD", snapshot.fiscalLabel || snapshot.quarterKey);
+    });
+    outputs.querySelectorAll("[data-bar-series] > :is(rect,path)").forEach((node, index) => {
+      const mark = marks.segments[index];
+      if (!mark?.key) return;
+      const segment = history.segmentStats.find(item => item.key === mark.key);
+      const q = mark.quarter;
+      add(node, segment?.nameZh || segment?.name || mark.key, mark.value, q.totalRevenueBn, q.displayCurrency || history.primaryDisplayCurrency, q.entry?.fiscalLabel || q.quarterKey);
+    });
+    ui.tips = tips;
+  }
+  function showTip(event) {
+    const tip = $("chartTip");
+    const target = event.target.matches("[data-edit-hit]") ? event.target.previousElementSibling : event.target;
+    const html = ui.tips?.get(target);
+    tip.hidden = !html || state.editor.enabled || ui.busy;
+    if (tip.hidden) return;
+    if (ui.lastMark !== event.target) {
+      tip.innerHTML = html;
+      ui.lastMark = event.target;
+    }
+    const x = event.clientX + 14;
+    tip.style.left = Math.max(8, x + tip.offsetWidth + 8 > innerWidth ? event.clientX - tip.offsetWidth - 14 : x) + "px";
+    tip.style.top = Math.max(8, Math.min(innerHeight - tip.offsetHeight - 8, event.clientY - tip.offsetHeight - 10)) + "px";
+  }
+  function zoom(value) {
+    const canvas = $("previewCanvas");
+    const center = canvas.scrollWidth ? (canvas.scrollLeft + canvas.clientWidth / 2) / canvas.scrollWidth : .5;
+    const vertical = canvas.scrollHeight ? (canvas.scrollTop + canvas.clientHeight / 2) / canvas.scrollHeight : .5;
+    ui.zoom = clamp(value, 100, 300);
+    canvas.style.setProperty("--zoom", ui.zoom + "%");
+    canvas.classList.toggle("zoomed", ui.zoom > 100);
+    $("zoomReset").textContent = ui.zoom + "%";
+    $("zoomOut").disabled = ui.zoom === 100;
+    $("zoomChartBtn").disabled = ui.zoom === 300;
+    canvas.scrollLeft = center * canvas.scrollWidth - canvas.clientWidth / 2;
+    canvas.scrollTop = vertical * canvas.scrollHeight - canvas.clientHeight / 2;
   }
   function syncViews() {
     const bars = currentChartViewMode() === "bars";
@@ -369,18 +560,20 @@
       $("barBasisSelect").value = ui.history?.basis === "recast" ? "recast" : "reported";
       $("barBasisSelect").querySelector('[value="recast"]').disabled = !canUseRecastBarHistory(ui.company, state.selectedQuarter);
     }
-    if ($("dataViewBtn")) { $("dataViewBtn").textContent = ui.table ? "返回图表" : "数据表"; $("dataViewBtn").setAttribute("aria-pressed", String(ui.table)); }
+    if ($("dataViewBtn")) { $("dataViewBtn").querySelector("span").textContent = ui.table ? "返回图表" : "数据表"; $("dataViewBtn").setAttribute("aria-pressed", String(ui.table)); }
     if ($("dataTablePanel")) $("dataTablePanel").hidden = !ui.table;
     const preview = document.querySelector(".preview-stage");
     if (preview) preview.hidden = ui.table;
     if ($("mobileProfitChain")) $("mobileProfitChain").hidden = bars || ui.table;
     if ($("chartEditGroup")) $("chartEditGroup").hidden = bars || ui.table;
     if ($("editingActions")) $("editingActions").hidden = !state.editor.enabled || bars || ui.table;
-    if (refs.editImageBtn) refs.editImageBtn.textContent = state.editor.enabled ? "完成编辑" : "编辑排版";
+    if (refs.editImageBtn) refs.editImageBtn.setAttribute("aria-pressed", String(state.editor.enabled));
     if (refs.resetImageBtn) refs.resetImageBtn.textContent = "重置排版";
-    if ($("chartCaption")) $("chartCaption").textContent = bars ? `当前显示 ${ui.history?.quarters?.length || 0} 期 · ${ui.history?.basis === "recast" ? ui.history.basisNoteZh : "历史分类按可比口径归并"}` : "从业务营收，看到成本与利润的流向";
+    const basis = ui.history?.basis === "recast" ? ui.history.basisNoteZh : "历史分类按可比口径归并";
+    $("chartCaption").textContent = ui.table ? "表格可横向滚动，支持导出 CSV" :
+      bars ? `当前显示 ${ui.history?.quarters?.length || 0} 期 · ${basis}` : "点按图中节点查看金额和营收占比";
     syncUndoButtons();
-    queueChartFit();
+    syncFullscreen();
   }
   function setMode(mode) {
     if (mode === currentChartViewMode()) return;
@@ -388,34 +581,32 @@
     state.editor.enabled = false; state.editor.selectedNodeId = null; state.editor.dragging = null;
     requestRenderCurrent();
   }
-  function refresh(snapshot, company, history) {
+  function refresh(snapshot, company, history, marks) {
     if (!$("chartPanel")) return;
+    // A drag changes only SVG geometry. Rebuild the table, provenance and hit map on release.
+    if (state.editor.dragging && ui.company === company && ui.snapshot?.quarterKey === snapshot.quarterKey) {
+      ui.snapshot = snapshot;
+      setBusy(false);
+      return;
+    }
     ui.snapshot = snapshot; ui.company = company; ui.history = history;
+    $("chartErrorText").textContent = "";
     $("chartError").hidden = true; $("sourceDetails").hidden = false;
-    refs.chartTitle.textContent = chartTitle(snapshot, company);
-    $("companyTicker").textContent = `${company.ticker} / ${company.nameEn || company.nameZh}`;
-    refs.chartMeta.textContent = currentChartViewMode() === "bars" ? "营收结构的长期变化" : "营收如何转化为利润";
-    const entry = company.financials?.[snapshot.quarterKey] || {};
-    refs.quarterHint.textContent = `报告期截至 ${entry.periodEnd || "未标明"} · 自然季度归类 ${snapshot.quarterKey}`;
+    updateHeading(company, snapshot.quarterKey, snapshot.fiscalLabel);
+    refreshMetrics(snapshot, company);
+    bindChartTips(snapshot, history, marks);
     $("heroCoverageText").textContent = `${state.dataset?.companyCount || companies().length} 家公司 · 持续跟踪财报`;
-    if (refs.companyCountPill) refs.companyCountPill.textContent = `${companies().length} 家`;
-    $("toolbarUpdatedLabel").textContent = "数据集更新";
+    if (refs.companyCountPill) refs.companyCountPill.textContent = companies().length;
+    $("toolbarUpdatedLabel").textContent = "数据更新于";
     $("toolbarUpdatedAt").setAttribute("datetime", state.dataset?.generatedAt || "");
     $("toolbarUpdatedAt").title = "数据集生成时间，不代表当前公司财报的发布日期；按本机时区显示";
     $("insightStrip").innerHTML = `<span class="insight-label">本期速览</span><div class="insight-items">${insights(snapshot).map((value) => `<span>${value}</span>`).join("") || "可用同比数据不足，查看下方本期数据"}</div>`;
-    $("mobileProfitChain").innerHTML = [["营收", snapshot.revenueBn], ["毛利润", snapshot.grossProfitBn], ["营业利润", snapshot.operatingProfitBn], ["净利润", snapshot.netProfitBn]].map(([label, value]) => `<div class="profit-step"><span>${label}</span><strong>${number(value) === null ? "—" : esc(formatBillionsInCurrency(value * (number(snapshot.displayScaleFactor) || 1), snapshot.displayCurrency || "USD"))}</strong></div>`).join("");
+    $("mobileProfitChain").innerHTML = [["营收", snapshot.revenueBn], ["毛利润", snapshot.grossProfitBn], ["营业利润", snapshot.operatingProfitBn], ["净利润", snapshot.netProfitBn]].map(([label, value]) => `<div class="profit-step"><span>${label}</span><strong>${esc(metricValue(snapshot, value, true))}</strong></div>`).join("");
     sourcePanel(snapshot, company, history);
     renderTable(snapshot, company, history);
     const svg = refs.chartOutput?.querySelector("svg");
     const viewBox = String(svg?.getAttribute("viewBox") || "").split(/\s+/).map(Number);
     $("exportDimensions").textContent = viewBox.length === 4 ? `原始画布 ${Math.round(viewBox[2])} × ${Math.round(viewBox[3])} px · 超清 3×` : "选择导出格式";
-    const latest = renderableQuarterKeys(company).slice().sort((a, b) => quarterSortValue(b) - quarterSortValue(a))[0];
-    $("latestQuarterBtn").disabled = state.selectedQuarter === latest;
-    if (currentChartLanguage() === "zh") [refs.kpiRevenueDelta, refs.kpiGrossMarginDelta, refs.kpiOperatingMarginDelta, refs.kpiNetMarginDelta].forEach((node) => { if (node?.textContent === "暂无信号") node.textContent = "暂无可比数据"; });
-    const metricMoney = (value) => number(value) === null ? "—" : formatBillionsInCurrency(value * (number(snapshot.displayScaleFactor) || 1), snapshot.displayCurrency || "USD");
-    const grossMetricLabel = snapshot.grossProfitLabel ? (/信用/.test(snapshot.grossProfitLabel) ? "信用准备后收入占比" : "费用前收入占比") : "毛利率";
-    if ($("kpiGrossMarginLabel")) $("kpiGrossMarginLabel").textContent = grossMetricLabel;
-    if ($("metricsSummary")) $("metricsSummary").textContent = `营收 ${refs.kpiRevenueValue?.textContent || "—"} · ${grossMetricLabel} ${refs.kpiGrossMarginValue?.textContent || "—"} · 营业利润 ${metricMoney(snapshot.operatingProfitBn)} · 净利润 ${metricMoney(snapshot.netProfitBn)}`;
     syncCompany(); syncViews(); setBusy(false); persist();
   }
   function rememberEdit() {
@@ -449,33 +640,107 @@
       toast("视图链接已复制"); $("shareDialog").close();
     } catch (_) {
       $("shareUrl").focus(); $("shareUrl").select();
-      toast("请按 Ctrl+C 或 ⌘C 复制已选中的链接");
+      $("shareHelp").textContent = "链接已选中。按 Ctrl+C 或 ⌘C 复制，手机上可长按复制。";
     }
   }
   function share() {
     persist();
     $("shareUrl").value = globalScope.location.href;
-    const local = ["localhost", "127.0.0.1", "::1"].includes(globalScope.location.hostname);
+    const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(globalScope.location.hostname);
     $("shareHelp").textContent = local ? "这是本地预览地址，可在这台电脑上恢复当前公司、报告期和视图。" : "复制链接后，可恢复当前公司、报告期和图表设置。";
     $("shareDialog").showModal();
   }
+  function syncFullscreen() {
+    const active = !!document.fullscreenElement || $("chartPanel").classList.contains("is-expanded");
+    const button = $("fullscreenBtn");
+    button.title = active ? "退出全屏" : "全屏查看";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(active));
+    $("zoomControls").hidden = active || ui.table;
+    $("chartTip").hidden = true;
+  }
   async function fullscreen() {
     const panel = $("chartPanel");
-    if (document.fullscreenElement) { await document.exitFullscreen?.(); return; }
-    if (panel.classList.contains("is-expanded")) { panel.classList.remove("is-expanded"); $("fullscreenBtn").textContent = "全屏查看"; queueChartFit(); return; }
-    try { if (panel.requestFullscreen) { await panel.requestFullscreen(); return; } } catch (_) {}
-    panel.classList.add("is-expanded"); $("fullscreenBtn").textContent = "退出全屏";
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (panel.classList.contains("is-expanded")) {
+      panel.classList.remove("is-expanded");
+    } else {
+      try { if (panel.requestFullscreen) return await panel.requestFullscreen(); } catch (_) {}
+      panel.classList.add("is-expanded");
+    }
+    syncFullscreen();
+  }
+  function bindPicker(on) {
+    const drawer = $("drawer"), picker = $("companyPicker"), toggle = $("mobileCompanyToggle");
+    if (!drawer) return;
+    const mobile = globalScope.matchMedia("(max-width: 900px)");
+    const workspace = picker.parentElement;
+    function layout() {
+      if (drawer.open) drawer.close();
+      if (mobile.matches) drawer.append(picker);
+      else workspace.prepend(picker);
+      toggle.setAttribute("aria-expanded", String(!mobile.matches && !workspace.classList.contains("compact")));
+    }
+    function openPicker(search) {
+      if (mobile.matches) {
+        if (!drawer.open) drawer.showModal();
+      } else workspace.classList.remove("compact");
+      toggle.setAttribute("aria-expanded", "true");
+      if (search) { refs.companySearch.focus(); refs.companySearch.select(); }
+      else refs.companyList.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+    }
+    layout();
+    mobile.addEventListener("change", layout);
+    on("mobileCompanyToggle", "click", () => {
+      if (!mobile.matches && !workspace.classList.contains("compact")) {
+        workspace.classList.add("compact");
+        toggle.setAttribute("aria-expanded", "false");
+      } else openPicker(false);
+    });
+    on("drawer", "close", () => { if (mobile.matches) toggle.setAttribute("aria-expanded", "false"); });
+    on("drawer", "click", e => { if (e.target === drawer) drawer.close(); });
+    on("closeDrawer", "click", () => drawer.close());
+    on("companyList", "click", e => {
+      if (drawer.open && e.target.closest("[data-company-id]")) {
+        drawer.close();
+        $("analysis").scrollIntoView({ block: "start" });
+      }
+    });
+    on("companySort", "change", e => { ui.sort = e.target.value; renderCompanyList(); persist(); });
+    on("companySearch", "keydown", e => {
+      if (e.isComposing) return;
+      const first = refs.companyList.querySelector("[data-company-id]");
+      if (e.key === "Enter") { e.preventDefault(); first?.click(); }
+      if (e.key === "ArrowDown") { e.preventDefault(); first?.focus(); }
+    });
+    on("companyList", "keydown", e => {
+      const row = e.target.closest(".company-row");
+      if (!row || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling;
+      if (!next && e.key === "ArrowUp") refs.companySearch.focus();
+      next?.querySelector("[data-company-id]")?.focus();
+    });
+    return openPicker;
   }
   function init() {
     if (ui.initialized || !$("chartPanel")) return;
     ui.initialized = true;
     const on = (id, event, fn) => $(id)?.addEventListener(event, fn);
-    on("mobileCompanyToggle", "click", () => {
-      const open = document.querySelector(".controls").classList.toggle("is-open");
-      $("mobileCompanyToggle").setAttribute("aria-expanded", String(open));
-      if (open) refs.companySearch?.focus();
+    const openPicker = bindPicker(on);
+    on("shortcutsBtn", "click", () => $("shortcuts").showModal());
+    document.querySelectorAll("[data-metric]").forEach(card => card.addEventListener("click", () => openMetric(card.dataset.metric)));
+    on("metricRows", "click", event => {
+      const key = event.target.closest("[data-period]")?.dataset.period;
+      if (!key) return;
+      $("metricDialog").close();
+      if (key !== state.selectedQuarter) selectQuarter(key);
     });
-    refs.companyList?.addEventListener("error", (event) => {
+    on("chartOutput", "pointermove", showTip);
+    on("chartOutput", "pointerdown", showTip);
+    on("chartOutput", "pointerleave", event => { if (event.pointerType !== "touch") $("chartTip").hidden = true; });
+    document.addEventListener("scroll", () => { if ($("chartTip")) $("chartTip").hidden = true; }, true);
+    document.addEventListener("error", (event) => {
       const logo = event.target;
       if (!logo.matches?.("img.company-logo")) return;
       logo.closest(".company-avatar")?.classList.remove("has-logo");
@@ -490,7 +755,10 @@
         if (ui.favorites.has(id)) ui.favorites.delete(id); else ui.favorites.add(id);
         const saved = readStorage(STORAGE_KEY);
         writeStorage(STORAGE_KEY, { ...saved, favorites: [...ui.favorites] });
+        const rowIndex = state.filteredCompanyIds.indexOf(id);
         renderCompanyList();
+        const buttons = refs.companyList.querySelectorAll("[data-favorite-id]");
+        (buttons[Math.min(rowIndex, buttons.length - 1)] || $("favoriteCompaniesBtn")).focus({ preventScroll: true });
       }
       if (event.target.closest("[data-clear-filters]")) { ui.onlyFavorites = false; refs.companySearch.value = ""; renderCompanyList(); }
     });
@@ -505,43 +773,73 @@
     on("barBasisSelect", "change", (event) => { state.barHistoryBasis = event.target.value === "reported" ? "reported" : "recast"; requestRenderCurrent(); });
     on("dataViewBtn", "click", () => { ui.table = !ui.table; syncViews(); persist(); });
     on("fullscreenBtn", "click", fullscreen);
-    on("zoomChartBtn", "click", () => {
-      const zoomed = document.querySelector(".preview-stage").classList.toggle("is-zoomed");
-      $("zoomChartBtn").setAttribute("aria-pressed", String(zoomed));
-      $("zoomChartBtn").textContent = zoomed ? "适应屏幕宽度" : "放大图表 · 可左右滑动";
-    });
+    if ($("previewCanvas")) zoom(100);
+    on("zoomChartBtn", "click", () => zoom(ui.zoom + 50));
+    on("zoomOut", "click", () => zoom(ui.zoom - 50));
+    on("zoomReset", "click", () => zoom(100));
     on("openSourcesBtn", "click", () => { $("sourceDetails").open = true; $("sourceDetails").scrollIntoView({ block: "nearest" }); });
-    on("metricsDetails", "toggle", () => {
-      const label = $("metricsDetails").querySelector(".metrics-toggle-label");
-      if (label) label.textContent = $("metricsDetails").open ? "收起" : "展开";
-    });
-    ["quarterSelect", "previousQuarterBtn", "nextQuarterBtn", "latestQuarterBtn"].forEach((id) => on(id, id === "quarterSelect" ? "change" : "click", revealChartIfNeeded));
-    on("exportMenu", "toggle", () => { if ($("exportMenu").open) revealChartIfNeeded(); });
     on("downloadCsvBtn", "click", exportCsv);
     on("shareViewBtn", "click", share);
     on("copyShareBtn", "click", copyShare);
     on("undoEditBtn", "click", () => editHistory("undo"));
     on("redoEditBtn", "click", () => editHistory("redo"));
+    on("errorTrendBtn", "click", () => setMode("bars"));
+    on("availablePeriodBtn", "click", async () => {
+      const id = state.selectedCompanyId;
+      const pending = state.selectedQuarter;
+      const token = state.renderToken;
+      setBusy(true);
+      try {
+        const full = await ensureCompanyHistoricalDataLoaded(id);
+        if (id !== state.selectedCompanyId || token !== state.renderToken) return;
+        const previous = renderableQuarterKeys(full).filter(key => key < pending && !chartPublicationIssue(full, key)).sort().at(-1);
+        if (previous) selectQuarter(previous);
+        else fail("暂时没有可用的更早报告期。");
+      } catch (error) {
+        if (id === state.selectedCompanyId && token === state.renderToken) fail(error.message);
+      }
+    });
     on("retryRenderBtn", "click", async () => {
       if (!state.dataset) { globalScope.location.reload(); return; }
       await renderCurrent();
     });
-    document.addEventListener("fullscreenchange", () => { $("fullscreenBtn").textContent = document.fullscreenElement ? "退出全屏" : "全屏查看"; queueChartFit(); });
-    document.addEventListener("click", (event) => { if (!event.target.closest("#exportMenu")) $("exportMenu").open = false; });
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest("#exportMenu")) $("exportMenu").open = false;
+      if (!event.target.closest("#chartOutput")) $("chartTip").hidden = true;
+    });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") { $("exportMenu").open = false; $("chartPanel").classList.remove("is-expanded"); $("fullscreenBtn").textContent = "全屏查看"; queueChartFit(); }
+      if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+      if (event.key === "Escape") {
+        if ($("exportMenu").open) $("exportMenu").querySelector("summary").focus();
+        $("exportMenu").open = false;
+        $("chartPanel").classList.remove("is-expanded");
+        syncFullscreen();
+        return;
+      }
       if (event.target.closest("input, select, textarea, [contenteditable='true']")) return;
-      if (state.editor.enabled && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); editHistory(event.shiftKey ? "redo" : "undo"); }
+      const key = event.key.toLowerCase();
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        if (state.editor.enabled && !ui.table && (event.ctrlKey || event.metaKey) && key === "z") {
+          event.preventDefault();
+          editHistory(event.shiftKey ? "redo" : "undo");
+        }
+        return;
+      }
+      const expanded = document.fullscreenElement || $("chartPanel")?.classList.contains("is-expanded");
+      if (key === "/" && !expanded) { event.preventDefault(); openPicker(true); }
+      if (key === "?" && !expanded) $("shortcuts").showModal();
+      if (key === "t") $("dataViewBtn").click();
+      if (key === "f" && (expanded || ui.snapshot)) fullscreen();
+      if (event.target.closest(".table-wrap, #previewCanvas.zoomed") || state.editor.dragging) return;
+      if (key === "arrowleft" || key === "arrowright") {
+        event.preventDefault();
+        selectAdjacentQuarter(key === "arrowleft" ? "previous" : "next");
+      }
     });
     globalScope.addEventListener?.("popstate", () => { restore(); syncQuarterOptions({ preferReplica: false }); renderCompanyList(); requestRenderCurrent(); });
-    globalScope.addEventListener?.("resize", queueChartFit);
-    if (typeof globalScope.ResizeObserver === "function") {
-      const observer = new globalScope.ResizeObserver(queueChartFit);
-      for (const node of [$("analysisDock"), $("chartPanel")]) if (node) observer.observe(node);
-    }
-    document.fonts?.ready?.then(queueChartFit);
     setBusy(true);
   }
   function exporting(busy) { ui.exportBusy = busy; syncExportButtons(); if (!busy && $("exportMenu")) $("exportMenu").open = false; }
-  globalScope.EarningsDesk = Object.freeze({ init, restore, refresh, renderCompanyList, syncCompany, setBusy, fail, rememberEdit, saveDrafts, exporting, toast, selectionFrom, safeUrl, csvText, buildTable, evidenceWarnings, collectSources, insights });
+  globalScope.EarningsDesk = Object.freeze({ init, restore, refresh, renderCompanyList, syncCompany, setBusy, fail, rememberEdit, saveDrafts, exporting, toast, selectionFrom, safeUrl, csvText, buildTable, metricSeries, sparkline, evidenceWarnings, collectSources, insights });
 })(globalThis);
