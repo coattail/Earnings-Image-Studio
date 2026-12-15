@@ -23,7 +23,7 @@ from release_chart_quality import preserve_statement_row_filing_dates
 from sankey_statement_backfill import parse_inline_statements, complete_statement
 
 CACHE = Path(__file__).resolve().parents[1] / "data/cache/earnings-releases"
-VERSION = "earnings-release-v15"
+VERSION = "earnings-release-v16"
 CORE = ("revenueBn", "operatingIncomeBn", "netIncomeBn")
 
 
@@ -208,6 +208,9 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
                 rows.insert(0, ["in " + (scales[-1][1] or scales[-1][2])])
             # Never borrow earnings from one table to complete a revenue-only
             # header/segment table. Each candidate must be a complete statement.
+            if company.get("id") == "oracle":
+                # Each annual comparison is interleaved with a % of revenue.
+                rows = [[row[0], *(cell for cell in row[1:] if "%" not in cell)] for row in rows if row]
             for candidate in _period_entries_from_table(rows, currency, url, filed):
                 if complete_quarter(candidate):
                     title = heading + prefix[-500:]
@@ -233,6 +236,9 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
             continue
         entry.update(statementSource="official-earnings-release", statementSourceUrl=url,
                      statementFilingDate=filed, statementValueMode="reported", statementSpanQuarters=1)
+        if company.get("id") == "oracle" and quarter == max(financials):
+            from oracle_release import enrich_oracle_release
+            enrich_oracle_release(entry, html)
         preserve_statement_row_filing_dates(entry)
         if fiscal_heading and quarter==max(financials):
             ordinal={'first':1,'second':2,'third':3,'fourth':4}[fiscal_heading[1].lower()]
@@ -247,7 +253,7 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
         result[quarter] = entry
     # A release commonly includes the same quarter last year. Use those actual
     # comparative columns even when the local historical cache has a gap.
-    if result and (fiscal_heading or fiscal_marker):
+    if result and (fiscal_heading or fiscal_marker or result[max(result)].get("statementFiscalPeriodSource") == "official-heading"):
         latest = max(result)
         reference = result[latest]
         if str(reference.get('fiscalYear', '')).isdigit() and re.fullmatch(r'Q[1-4]', str(reference.get('fiscalQuarter', ''))):
@@ -393,6 +399,16 @@ def supplement_cached_release(payload: dict) -> dict:
             entry["fiscalLabel"] = f"FY{entry['fiscalYear']} {entry['fiscalQuarter']}"
     financials[quarter] = {**current, **{key: value for key, value in entry.items() if value is not None or key not in current}}
     payload["quarters"] = sorted(financials)
+    if payload["id"] == "oracle" and entry.get("officialRevenueStyle") == "oracle-revenue-bridge":
+        history = payload.setdefault("officialRevenueStructureHistory", {})
+        history.setdefault("quarters", {})[quarter] = {
+            "segments": entry["officialRevenueSegments"], "detailGroups": entry["officialRevenueDetailGroups"],
+            "costBreakdown": entry.get("officialCostBreakdown", []),
+            "opexBreakdown": entry.get("officialOpexBreakdown", []), "style": entry["officialRevenueStyle"],
+        }
+        filing = dict(title=f"Oracle {entry['fiscalLabel']} Earnings Release", quarter=quarter,
+                      filingDate=release["filingDate"], url=entry["statementSourceUrl"])
+        history["filingsUsed"] = [f for f in history.get("filingsUsed", []) if f.get("url") != filing["url"]] + [filing]
     return payload
 
 
