@@ -16,6 +16,57 @@ from sankey_statement_backfill import parse_inline_statements
 
 
 class ReleaseComparativeTests(unittest.TestCase):
+    def test_oracle_quarterly_costs_and_fiscal_matrix(self):
+        # Condensed FY27 Q2 exhibit. Amounts alternate with percentages,
+        # and the last offering column is six months, not the latest quarter.
+        income = [
+            ['Three Months Ended November 30,', '% Increase'],
+            ['2026', '% of Revenues', '2025', '% of Revenues'],
+            ['REVENUES'], ['Cloud', '14,328', '65%', '7,977', '50%'],
+            ['Hardware', '723', '3%', '776', '5%'], ['Services', '1,401', '6%', '1,428', '9%'],
+            ['Total revenues', '22,089', '100%', '16,058', '100%'],
+            ['OPERATING EXPENSES'], ['Cloud and software', '7,783', '35%', '3,990', '25%'],
+            ['Hardware', '254', '1%', '215', '1%'], ['Services', '1,083', '5%', '1,169', '7%'],
+            ['Sales and marketing', '1,823', '8%', '2,149', '13%'],
+            ['Research and development', '2,524', '11%', '2,561', '16%'],
+            ['General and administrative', '425', '2%', '409', '3%'],
+            ['Amortization of intangible assets', '179', '1%', '407', '3%'],
+            ['Restructuring and other', '588', '3%', '427', '3%'],
+            ['Total operating expenses', '14,659', '66%', '11,327', '71%'],
+            ['OPERATING INCOME', '7,430', '34%', '4,731', '29%'],
+            ['NET INCOME', '4,958', '22%', '6,135', '38%'],
+        ]
+        matrix = [
+            ['Fiscal 2026', 'Fiscal 2027'], ['Q1', 'Q2', 'Q3', 'Q4', 'TOTAL'] * 2,
+            ['Cloud', 7186, 7977, 8914, 9913, 33989, 11607, 14328, 25936],
+            ['Software license', 766, 939, 1150, 1881, 4737, 655, 793, 1447],
+            ['Software support', 4955, 4938, 4969, 4943, 19804, 4895, 4844, 9740],
+            ['Software', 5721, 5877, 6119, 6824, 24541, 5550, 5637, 11187],
+            ['Hardware', 670, 776, 714, 924, 3084, 774, 723, 1496],
+            ['Services', 1349, 1428, 1443, 1523, 5743, 1414, 1401, 2815],
+            ['Total revenues', 14926, 16058, 17190, 19184, 67357, 19345, 22089, 41434],
+            ['Cloud applications', 3839, 3898, 4026, 4126, 15889, 4219, 4291, 8510],
+            ['Cloud infrastructure', 3347, 4079, 4888, 5787, 18100, 7388, 10037, 17426],
+        ]
+        def table(rows):
+            return '<table>' + ''.join('<tr>' + ''.join(f'<td>{v}</td>' for v in r) + '</tr>' for r in rows) + '</table>'
+        def parse():
+            html = 'Consolidated Statements of Income (in millions)' + table(income) + table(matrix)
+            return parse_release(html, {'id': 'oracle'}, 'https://www.sec.gov/orcl-ex99_1.htm', '2026-12-14')
+        entries = parse()
+        self.assertEqual(entries['2025Q4']['revenueBn'], 16.058)
+        current = entries['2026Q4']
+        self.assertEqual(current['fiscalLabel'], 'FY2027 Q2')
+        self.assertEqual(current['grossProfitBn'], 12.969)
+        self.assertEqual(current['operatingExpensesBn'], 5.539)
+        self.assertEqual(current['officialRevenueDetailGroups'][-1]['valueBn'], 10.037)
+        self.assertEqual(len(current['officialOpexBreakdown']), 5)
+        matrix[-1][-2] = 17426
+        income[8][1] = '7,784'
+        invalid = parse()['2026Q4']
+        self.assertFalse(invalid.get('officialRevenueDetailGroups'))
+        self.assertIsNone(invalid.get('grossProfitBn'))
+
     def test_broadcom_release_keeps_quarterly_segments_and_separate_expenses(self):
         company = json.loads((ROOT / 'data/cache/broadcom.json').read_text())
         prior = company['financials']['2026Q3']
