@@ -13,7 +13,8 @@ After the merge, the project keeps the original `earnings-image-studio` renderin
 - Interactive browser UI (static HTML/CSS/JS) for company and quarter selection
 - Search by company name or ticker with `/`. Use `←` and `→` for reporting periods, `T` for the data table, `F` for fullscreen and `?` for the shortcut list.
 - Select an indicator to compare up to 12 reporting periods ending at the current selection. Missing or incompatible values leave gaps. Tap a period to open its report.
-- Hover or tap a flow node or stacked bar to inspect its value. Zoom from 100% to 300% without changing the exported artwork. The export menu offers standard or 3× PNG, SVG and CSV.
+- Click a bar segment or legend entry to see its revenue across the selected periods. Choose “返回整体营收” to restore the stacked chart. Shared links, tables and exports follow the selected segment.
+- Hover over a flow node or bar to inspect its value. Zoom from 100% to 300% without changing the exported artwork. The export menu offers standard or 3× PNG, SVG and CSV.
 - Collapse the company list on desktop or open the drawer on mobile. Favorites, sort order and the option to keep a calendar quarter across companies are stored in the browser.
 - By default, companies sort by USD market cap, descending, with visible ranks, values and snapshot dates. Market caps refresh automatically at 17:37 New York time on weekdays; missing or invalid values go last
 - Sankey-style earnings bridge rendering with stable layout templates

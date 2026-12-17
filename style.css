@@ -184,6 +184,12 @@ main { max-width: 1570px; margin: 0 auto; padding: 24px var(--gutter) 32px; scro
 .tool-btn, .view-tools select { font-size: 13px; gap: 6px; color: #4a5972; padding: 0 9px; min-height: 34px; white-space: nowrap; }
 .view-tools select { background: white; border: 1px solid var(--line); border-radius: 7px; }
 .tool-btn.is-active, .tool-btn[aria-pressed=true], .icon-btn[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
+#resetBarSegmentBtn { flex: none; color: var(--accent); background: var(--accent-soft); font-weight: 600; gap: 3px; }
+#resetBarSegmentBtn:hover { background: #dfe7ff; }
+.view-toolbar:has(#resetBarSegmentBtn:not([hidden])) { flex-wrap: wrap; gap: 0 8px; }
+@media (min-width: 681px) {
+  .view-toolbar:has(#resetBarSegmentBtn:not([hidden])) .view-tools { margin-left: auto; padding-block: 6px; }
+}
 #zoomControls { position: relative; margin-inline: 4px; padding-inline: 10px; }
 #zoomControls::before,#zoomControls::after { content: ""; position: absolute; width: 1px; height: 17px; background: var(--line); left: 0; }
 #zoomControls::after { left: auto; right: 0; }
@@ -206,7 +212,12 @@ main { max-width: 1570px; margin: 0 auto; padding: 24px var(--gutter) 32px; scro
 .chart-output [data-edit-hit], .chart-output text { pointer-events: none; }
 @media (pointer: coarse) { .chart-output [data-edit-hit] { pointer-events: all; } }
 .chart-output.is-editing [data-edit-hit] { pointer-events: all; cursor: grab; touch-action: none; }
-.chart-output:not(.is-editing) :is([data-edit-node-visible-id],[data-bar-series] > rect,[data-bar-series] > path):hover { filter: brightness(.88); cursor: help; }
+.chart-output:not(.is-editing) :is([data-edit-node-visible-id],[data-bar-series] > rect,[data-bar-series] > path):hover { filter: brightness(.88); }
+.chart-output:not(.is-editing) :is([data-edit-node-visible-id],[data-bar-series] > rect,[data-bar-series] > path):not([data-bar-segment]):hover { cursor: help; }
+.chart-output [data-bar-segment] { cursor: pointer; }
+.chart-output [data-bar-legend][data-bar-segment] { pointer-events: bounding-box; }
+.chart-output [data-bar-legend][data-bar-segment] text { pointer-events: auto; }
+.chart-output [data-bar-legend][data-bar-segment]:is(:hover,:focus-visible) text { text-decoration: underline; }
 #chartTip, #toast { position: fixed; z-index: 50; font-size: 13px; border-radius: 10px; background: #142039f5; color: #fff; padding: 11px 16px; box-shadow: 0 6px 24px #1b26442b; pointer-events: none; max-width: min(330px, 94vw); }
 #chartTip span { color: #c6d2eb; font-size: 11px; }
 #chartTip strong { color: white; display: block; margin: 3px 0; font-size: 15px; }
@@ -425,6 +436,7 @@ dialog::backdrop { background: #14203a55; backdrop-filter: blur(3px); }
   .spark { width: 29%; top: 48%; }
   .view-toolbar { padding: 0 10px; }
   .view-tabs { width: 100%; justify-content: space-around; }
+  .view-tabs:has(#resetBarSegmentBtn:not([hidden])) { gap: 6px; }
   .view-tab { height: 45px; flex: 1; }
   .view-tools { width: 100%; border-top: 1px solid var(--line); padding-block: 4px; justify-content: space-between; flex-wrap: wrap; }
   .tool-btn { font-size: 12px; padding: 0 5px; gap: 4px; }
@@ -472,6 +484,7 @@ dialog::backdrop { background: #14203a55; backdrop-filter: blur(3px); }
   .spark { width: 24%; }
   .kpi-delta { font-size: 10px; }
   .tool-btn .icon, #mobileCompanyToggle .icon { display: none; }
+  .view-tabs:has(#resetBarSegmentBtn:not([hidden])) .view-tab .icon { display: none; }
   .period-select { gap: 5px; font-size: 13px; }
   .company-meta > :not(:last-child)::after { margin: 0 5px; }
   .view-tools select { max-width: 88px; }

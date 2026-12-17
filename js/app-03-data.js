@@ -62,6 +62,7 @@ function selectCompany(companyId, { preferReplica = false, rerenderList = false 
   if (!company) return;
   const isCompanySwitch = companyId !== state.selectedCompanyId;
   state.selectedCompanyId = companyId;
+  if (isCompanySwitch) state.barSegmentKey = null;
   if (isCompanySwitch && !(state.keepQuarterOnCompanySwitch && renderableQuarterKeys(company).includes(state.selectedQuarter))) state.selectedQuarter = null;
   syncQuarterOptions({ preferReplica, preserveSelectedQuarter: !isCompanySwitch || !!state.keepQuarterOnCompanySwitch });
   if (rerenderList) {
@@ -3303,6 +3304,9 @@ const BAR_SEGMENT_COLOR_SLOT_OVERRIDES_BY_COMPANY = Object.freeze({
 });
 
 const BAR_SEGMENT_COLOR_OVERRIDES_BY_COMPANY = Object.freeze({
+  alphabet: Object.freeze({
+    googlecloud: "#34A853",
+  }),
   microsoft: Object.freeze({
     // Pin the existing brand slots so new, similar hues cannot displace them.
     intelligentcloud: "#00A4EF",
@@ -4510,18 +4514,23 @@ function normalizeQuarterSegmentsForBar(company, entry, structurePayload = null)
 }
 
 const BAR_TAXONOMY_BREAK_OVERRIDES = Object.freeze({
+  // Historical rollups may keep the same chart key across a change of scope.
+  // List the affected display keys, including aliases used by later windows.
   alibaba: Object.freeze([
     Object.freeze({
       quarterKey: "2023Q2",
       labelZh: "Q1 FY24 起分部口径调整",
       labelEn: "Segment taxonomy changed from Q1 FY24",
       id: "alibaba-fy24",
+      affectedKeys: ["alibabachinaecommercegroup", "alidcg", "cloudintelligencegroup", "allothers",
+        "alibabaecommercegroup", "aicloudandcomputeservices"],
     }),
     Object.freeze({
       quarterKey: "2026Q2",
       labelZh: "Q1 FY27 起分部口径调整",
       labelEn: "Segment taxonomy changed from Q1 FY27",
       id: "alibaba-fy27",
+      affectedKeys: ["alibabaecommercegroup", "aicloudandcomputeservices", "ailabsandapplications"],
     }),
   ]),
   amazon: Object.freeze([
@@ -4530,6 +4539,7 @@ const BAR_TAXONOMY_BREAK_OVERRIDES = Object.freeze({
       labelZh: "Q4 FY21 起分部口径调整",
       labelEn: "Segment taxonomy changed from Q4 FY21",
       id: "amazon-fy21-q4",
+      affectedKeys: ["advertisingservices", "otherservices"],
     }),
   ]),
   oracle: Object.freeze([
@@ -4538,6 +4548,7 @@ const BAR_TAXONOMY_BREAK_OVERRIDES = Object.freeze({
       labelZh: "Q1 FY26 起分部口径调整",
       labelEn: "Segment taxonomy changed from Q1 FY26",
       id: "oracle-fy26",
+      affectedKeys: ["cloud", "software"],
     }),
   ]),
 });
@@ -4598,6 +4609,7 @@ function buildBarTaxonomyBreaks(company, visibleQuarters = []) {
       label: quarter?.label || item.quarterKey,
       labelZh: item.labelZh || `${quarter?.label || item.quarterKey} 起分部口径调整`,
       labelEn: item.labelEn || `${quarter?.label || item.quarterKey} taxonomy change`,
+      affectedKeys: item.affectedKeys,
       manual: true,
     });
     seenQuarterKeys.add(item.quarterKey);
@@ -4672,6 +4684,7 @@ function buildBarTaxonomyBreaks(company, visibleQuarters = []) {
       label: quarter.label || quarter.quarterKey,
       labelZh: `${quarter.label || quarter.quarterKey} 起分部口径调整`,
       labelEn: `${quarter.label || quarter.quarterKey} taxonomy change`,
+      affectedKeys: changedKeys,
       manual: false,
     });
     seenQuarterKeys.add(quarter.quarterKey);

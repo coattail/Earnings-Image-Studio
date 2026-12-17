@@ -140,6 +140,144 @@ test('shared URLs do not inherit another saved company or quarter', () => {
   assert.equal(result.company,'nvidia'); assert.equal(result.quarter,''); assert.equal(result.view,'sankey'); assert.equal(result.table,false);
   assert.equal(ctx.EarningsDesk.selectionFrom({},new URLSearchParams('range=900')).range,30);
 });
+test('bar clicks, keyboard activation and the return button request the selected chart', () => {
+  const ctx = runtime();
+  const listeners = {};
+  ctx.document.getElementById = id => {
+    if (id === 'chartPanel') return {setAttribute() {}};
+    if (id === 'chartOutput' || id === 'resetBarSegmentBtn') {
+      return {addEventListener(type, handler) { listeners[id + ':' + type] = handler; }};
+    }
+    return null;
+  };
+  ctx.requests = [];
+  vm.runInContext(`
+    state.chartViewMode = 'bars';
+    requestRenderCurrent = () => requests.push(state.barSegmentKey);
+    EarningsDesk.init();
+  `,ctx);
+  const target = {dataset:{barSegment:'services'}, closest:() => target};
+  listeners['chartOutput:click']({target}); // Ignore clicks on stale marks while loading.
+  ctx.EarningsDesk.setBusy(false);
+  listeners['chartOutput:click']({target:{closest:() => null}});
+  listeners['chartOutput:click']({target});
+  listeners['resetBarSegmentBtn:click']({detail:1});
+  listeners['chartOutput:keydown']({target, key:'Enter', preventDefault() {}});
+  assert.deepEqual(ctx.requests, ['services', null, 'services']);
+});
+
+test('bar segment selection follows the shared view and resets on company change', () => {
+  const ctx = runtime();
+  const saved = {company:'apple', view:'bars', segment:'iphone'};
+  const select = query => ctx.EarningsDesk.selectionFrom(saved, new URLSearchParams(query)).segment;
+  assert.equal(select(''), 'iphone');
+  assert.equal(select('company=alphabet&view=bars&segment=googlecloud'), 'googlecloud');
+  assert.equal(select('company=alphabet&view=bars'), null);
+  assert.equal(select('company=apple&view=sankey&segment=iphone'), null);
+  ctx.payload = JSON.parse(fs.readFileSync(path.join(ROOT,'data/dataset-index.json'),'utf8'));
+  vm.runInContext(`
+    applyLoadedCompaniesToState(payload.companies, 'latest-only');
+    refs.quarterSelect = {value:'2026Q3', innerHTML:''};
+    state.selectedCompanyId = 'alphabet';
+    state.chartViewMode = 'bars';
+    state.barSegmentKey = 'googlecloud';
+    selectCompany('apple');
+  `, ctx);
+  assert.equal(vm.runInContext('state.barSegmentKey', ctx), null);
+});
+
+test('focused bars reuse the clicked amounts, periods and color while rescaling the axis', () => {
+  const ctx = runtime();
+  ctx.payload = JSON.parse(fs.readFileSync(path.join(ROOT,'data/cache/alphabet.json'),'utf8'));
+  vm.runInContext("applyLoadedCompaniesToState([payload], 'full')", ctx);
+  const company = ctx.getCompany('alphabet');
+  const snapshot = ctx.buildSnapshot(company, '2026Q3');
+  const render = options => ctx.renderRevenueSegmentBarsSvg(snapshot, company, {maxQuarters:12, ...options});
+  const overall = render();
+  const marks = [];
+  const {history, svg} = render({segmentKey:'googlecloud', onSegment:(q,k,v)=>marks.push([q.quarterKey,k,v])});
+  const expected = Array.from(overall.history.quarters, q => [q.quarterKey,'googlecloud',q.segmentMap.googlecloud]);
+  assert.match(overall.svg, /data-bar-legend="googlecloud"/);
+  assert.equal(overall.history.colorBySegment.googlecloud, '#34a853');
+  assert.match(overall.svg, /data-bar-legend="googlecloud"><rect [^>]*fill="#34a853"/);
+  assert.match(svg, /opacity="1" data-bar-chart-logo="true"/);
+  assert.match(svg, /谷歌云营收趋势/);
+  assert.doesNotMatch(svg, /谷歌搜索|data-bar-legend|NaN/);
+  assert.equal(marks.length, 12);
+  assert.deepEqual(marks, expected);
+  assert.equal(history.maxRevenueBn, Math.max(...expected.map(row=>row[2])));
+  assert.equal(history.maxStackRevenueBn, history.maxRevenueBn);
+  const bars = svg.split('<g data-bar-series="true"')[1].split('</g>')[0];
+  const colors = Array.from(bars.matchAll(/<rect [^>]*fill="([^"]+)"/g), m=>m[1]);
+  assert.deepEqual(colors, Array(12).fill(overall.history.colorBySegment.googlecloud));
+  const table = ctx.EarningsDesk.buildTable(snapshot,company,history);
+  assert.equal(table.headers.length,6);
+  assert.equal(table.headers[4],'谷歌云');
+  table.rows.forEach((row,i) => {
+    assert.equal(row[3],overall.history.quarters[i].totalRevenueBn);
+    assert.equal(row[4],expected[i][2]);
+  });
+  assert.equal(render({segmentKey:'invalid'}).svg, overall.svg);
+  assert.equal(render({segmentKey:null}).svg, overall.svg);
+});
+
+test('axis clears both unit lines and Amazon only marks the affected revenue series', () => {
+  const ctx = runtime();
+  ctx.payload = JSON.parse(fs.readFileSync(path.join(ROOT,'data/cache/amazon.json'),'utf8'));
+  vm.runInContext("applyLoadedCompaniesToState([payload], 'full')", ctx);
+  const company = ctx.getCompany('amazon');
+  const snapshot = ctx.buildSnapshot(company,'2026Q3');
+  for (const language of ['zh','en']) {
+    vm.runInContext(`state.uiLanguage = '${language}'`,ctx);
+    for (const [segmentKey, affected] of [[null,true],['amazonwebservices',false],['onlinestores',false],['advertisingservices',true],['otherservices',true]]) {
+      const {svg,history} = ctx.renderRevenueSegmentBarsSvg(snapshot,company,{segmentKey});
+      assert.equal(history.focusedSegment?.key ?? null,segmentKey);
+      assert.equal(history.taxonomyBreaks.length,Number(affected),segmentKey);
+      assert.equal(svg.includes('data-bar-taxonomy-break="amazon-fy21-q4"'),affected,segmentKey);
+      const unit = svg.match(/<g data-bar-unit="true"[^>]*>([\s\S]*?)<\/g>/)[1];
+      const lines = Array.from(unit.matchAll(/<text [^>]*y="([\d.]+)"/g),m=>Number(m[1]));
+      const axisTop = Number(svg.match(/<line [^>]*y1="([\d.]+)"[^>]*data-bar-axis="true"/)[1]);
+      assert.equal(lines.length,2);
+      assert.ok(Math.max(...lines) <= axisTop-20);
+    }
+  }
+});
+
+test('automatic breaks track changed keys and manual changes can affect a stable key', () => {
+  const ctx = runtime();
+  ctx.payload = ['samsung','oracle'].map(id=>JSON.parse(fs.readFileSync(path.join(ROOT,'data/cache',id+'.json'),'utf8')));
+  vm.runInContext("applyLoadedCompaniesToState(payload, 'full')",ctx);
+  for (const [id, event, unchanged, changed] of [
+    ['samsung','samsung-2022Q1','harman','dx'],
+    ['oracle','oracle-fy26','hardware','cloud'],
+  ]) {
+    const history = ctx.buildRevenueSegmentBarHistory(ctx.getCompany(id),'2026Q3',30);
+    const hasEvent = view => view.taxonomyBreaks.some(b => b.id === event);
+    const unaffected = ctx.focusBarSegment(history,unchanged);
+    assert.equal(hasEvent(unaffected),false);
+    assert.equal(hasEvent(ctx.focusBarSegment(history,changed)),true);
+    assert.equal(hasEvent(history),true);
+    if (id === 'oracle') assert.ok(unaffected.taxonomyBreaks.some(b => b.id === 'oracle-2019Q3'));
+  }
+});
+
+test('focused history distinguishes missing periods from zero and supports small segments', () => {
+  const ctx = runtime();
+  ctx.buildRevenueSegmentBarHistory = () => ({
+    segmentStats: [{key:'new', name:'New', nameZh:'新业务', color:'#123456'}],
+    stackOrder:['new'], colorBySegment:{new:'#123456'}, maxRevenueBn:20,
+    quarters: [{}, {new:0}, {new:0.08}].map((segmentMap,i) => ({label:'Q'+(i+1),segmentMap,totalRevenueBn:20})),
+  });
+  const {history,svg} = ctx.renderRevenueSegmentBarsSvg({}, {nameZh:'测试'}, {segmentKey:'new'});
+  assert.equal(history.maxRevenueBn,0.08);
+  assert.match(svg,/data-bar-scale-max="0.085"/);
+  assert.match(svg,/亿美元/);
+  const bars = svg.split('<g data-bar-series="true"')[1].split('</g>')[0];
+  assert.match(bars,/>—<\/text>/);
+  assert.match(bars,/>0<\/text>/);
+  assert.equal((bars.match(/<rect /g) || []).length,1);
+  assert.ok(!ctx.focusBarSegment({...history,focusedSegment:null,quarters:[{segmentMap:{}}]},'new').focusedSegment);
+});
 test('unsafe provenance links are rejected and CSV preserves numbers without executable formulas', () => {
   const { EarningsDesk: desk } = runtime();
   assert.equal(desk.safeUrl('javascript:alert(1)'), null);
