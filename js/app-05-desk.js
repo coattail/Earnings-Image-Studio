@@ -65,6 +65,7 @@
       company: state.selectedCompanyId, quarter: state.selectedQuarter,
       view: currentChartViewMode(), lang: currentChartLanguage(),
       range: state.historyRange || 30, basis: state.barHistoryBasis || "recast", table: ui.table,
+      segment: currentChartViewMode() === "bars" ? state.barSegmentKey : null,
     };
     writeStorage(STORAGE_KEY, { ...selection, favorites: [...ui.favorites], sort: ui.sort, keepQuarter: !!state.keepQuarterOnCompanySwitch });
     try {
@@ -74,6 +75,7 @@
       url.searchParams.set("view", selection.view);
       url.searchParams.set("lang", selection.lang);
       if (selection.view === "bars") url.searchParams.set("range", selection.range); else url.searchParams.delete("range");
+      if (selection.segment) url.searchParams.set("segment", selection.segment); else url.searchParams.delete("segment");
       if (selection.view === "bars" && canUseRecastBarHistory(ui.company, state.selectedQuarter)) url.searchParams.set("basis", selection.basis); else url.searchParams.delete("basis");
       if (ui.table) url.searchParams.set("table", "1"); else url.searchParams.delete("table");
       globalScope.history.replaceState(null, "", url);
@@ -81,13 +83,14 @@
   }
   function selectionFrom(saved, params) {
     // A shared selection takes precedence over every saved selection field.
-    const hasSharedSelection = ["company", "quarter", "view", "lang", "range", "basis", "table"].some((key) => params.has(key));
+    const hasSharedSelection = ["company", "quarter", "view", "lang", "range", "basis", "segment", "table"].some((key) => params.has(key));
     const input = hasSharedSelection ? Object.fromEntries(params) : saved;
     return {
       company: String(input.company || ""), quarter: String(input.quarter || ""),
       view: input.view === "bars" ? "bars" : "sankey", lang: input.lang === "en" ? "en" : "zh",
       range: [8, 12, 30].includes(Number(input.range)) ? Number(input.range) : 30,
       basis: input.basis === "reported" ? "reported" : "recast",
+      segment: input.view === "bars" && typeof input.segment === "string" ? input.segment : null,
       table: input.table === true || input.table === "1",
     };
   }
@@ -104,6 +107,7 @@
     state.uiLanguage = selection.lang;
     state.historyRange = selection.range;
     state.barHistoryBasis = selection.basis;
+    state.barSegmentKey = selection.company === company.id ? selection.segment : null;
     state.keepQuarterOnCompanySwitch = saved.keepQuarter === true;
     ui.table = selection.table;
     ui.sort = ["ticker", "periods"].includes(saved.sort) ? saved.sort : "cap";
@@ -250,7 +254,7 @@
     if (history?.missingQuarterCount > 0) warnings.push(`历史窗口内 ${history.missingQuarterCount} 个报告期缺少可用数据，图表连续不代表原始披露完整。`);
     if (history?.basis === "recast") warnings.push(history.basisNoteZh);
     else if (!history && snapshot.revenueRestatementNote) warnings.push(snapshot.revenueRestatementNote);
-    else if (history?.taxonomyBreaks?.length || entry.officialRevenueTaxonomyChangedFromPreviousQuarter || entry.officialRevenueTaxonomyChangedFromPriorYear) warnings.push("业务分类在历史期间发生变化，趋势图按可比较分类归并；比较时请留意口径变化。");
+    else if (history?.taxonomyBreaks?.length || (!history?.focusedSegment && (entry.officialRevenueTaxonomyChangedFromPreviousQuarter || entry.officialRevenueTaxonomyChangedFromPriorYear))) warnings.push("业务分类在历史期间发生变化，趋势图按可比较分类归并；比较时请留意口径变化。");
     const meta = entry.statementMeta || {};
     if (number(entry.statementSpanQuarters || meta.statementSpanQuarters || meta.spanQuarters) > 1) warnings.push(`本期原始期间覆盖 ${entry.statementSpanQuarters || meta.statementSpanQuarters || meta.spanQuarters} 个季度，请勿将累计值与单季值直接比较。`);
     return warnings;
@@ -298,13 +302,14 @@
   function buildTable(snapshot, company, history) {
     if (history) {
       const segments = history.segmentStats || [];
-      const headers = ["报告期", "财季", "显示币种", "营收合计（十亿）", ...segments.map((item) => item.nameZh || item.name || item.key), "数据状态"];
+      const headers = ["报告期", "财季", "显示币种", "营收合计（十亿）", ...segments.map(localizedBarSegmentName), "数据状态"];
       const rows = history.quarters.map((quarter) => {
         const missing = quarter.hasRevenueValue === false || quarter.isMissingQuarterData;
         const status = missing ? "本期数据缺失" : history.basis === "recast" ? (quarter.quarterKey < history.recastFirstQuarter ? "原始披露（原分类）" : quarter.quarterKey <= "2026Q2" ? "官方历史重列" : "当期披露（新口径）") : quarter.isImputedSegments ? "包含推算分类" : quarter.isBackfilledSegments ? "包含历史回填" : quarter.isSmoothedSegments ? "包含平滑处理" : "按图表可比口径整理";
         return [quarter.quarterKey, quarter.entry?.fiscalLabel || quarter.label || "", quarter.displayCurrency || history.primaryDisplayCurrency || "USD", missing ? null : number(quarter.totalRevenueBn), ...segments.map((segment) => missing ? null : number(quarter.segmentMap?.[segment.key])), status];
       });
-      return { headers, rows, caption: `${company.nameZh || company.nameEn} · 当前窗口分部营收`, note: history.basis === "recast" ? `金额单位为十亿美元。${history.basisNoteZh}；历史季度不作删除或推算。` : "金额单位为十亿；币种见各行。业务分类与图表一致，可能经过历史分类归并、差额补齐或换算；空白表示该分部本期无可用金额。" };
+      const caption = history.focusedSegment ? barChartTitle(company, history.focusedSegment) : `${company.nameZh || company.nameEn} · 当前窗口分部营收`;
+      return { headers, rows, caption, note: history.basis === "recast" ? `金额单位为十亿美元。${history.basisNoteZh}；历史季度不作删除或推算。` : "金额单位为十亿；币种见各行。业务分类与图表一致，可能经过历史分类归并、差额补齐或换算；空白表示该分部本期无可用金额。" };
     }
     const entry = resolveSankeyFinancialEntry(company.financials?.[snapshot.quarterKey]) || {};
     const scale = number(snapshot.displayScaleFactor) || 1;
@@ -482,7 +487,7 @@
     $("metricDialog").showModal();
     $("metricDialog").scrollTop = 0;
   }
-  // Use DOM references only. Hover state and tooltips stay out of SVG downloads.
+  // Use the renderer's actual marks, including rolled-up and restated series.
   function bindChartTips(snapshot, history, marks) {
     ui.lastMark = null;
     const tips = new WeakMap();
@@ -510,14 +515,35 @@
       const scale = number(snapshot.displayScaleFactor) || 1;
       if (number(raw) !== null) add(node, localizeChartPhrase(name), raw * scale, snapshot.revenueBn * scale, snapshot.displayCurrency || "USD", snapshot.fiscalLabel || snapshot.quarterKey);
     });
+    const selectable = new Set();
     outputs.querySelectorAll("[data-bar-series] > :is(rect,path)").forEach((node, index) => {
       const mark = marks.segments[index];
       if (!mark?.key) return;
       const segment = history.segmentStats.find(item => item.key === mark.key);
       const q = mark.quarter;
-      add(node, segment?.nameZh || segment?.name || mark.key, mark.value, q.totalRevenueBn, q.displayCurrency || history.primaryDisplayCurrency, q.entry?.fiscalLabel || q.quarterKey);
+      add(node, localizedBarSegmentName(segment) || mark.key, mark.value, q.totalRevenueBn, q.displayCurrency || history.primaryDisplayCurrency, q.entry?.fiscalLabel || q.quarterKey);
+      if (!history.focusedSegment) {
+        node.dataset.barSegment = mark.key;
+        selectable.add(mark.key);
+      }
+    });
+    if (selectable.size) outputs.querySelector("svg").setAttribute("role", "group");
+    outputs.querySelectorAll("[data-bar-legend]").forEach(node => {
+      const key = node.dataset.barLegend;
+      if (!selectable.has(key)) return;
+      const segment = history.segmentStats.find(item => item.key === key);
+      node.dataset.barSegment = key;
+      node.setAttribute("role", "button");
+      node.setAttribute("tabindex", "0");
+      node.setAttribute("aria-label", `单独查看${localizedBarSegmentName(segment)}的营收趋势`);
     });
     ui.tips = tips;
+  }
+  function selectBarSegment(key, keyboard = false) {
+    if (ui.busy || currentChartViewMode() !== "bars" || key === state.barSegmentKey) return;
+    ui.focusAfterRender = keyboard ? (key ? "resetBarSegmentBtn" : "barsTab") : null;
+    state.barSegmentKey = key;
+    requestRenderCurrent();
   }
   function showTip(event) {
     const tip = $("chartTip");
@@ -554,6 +580,7 @@
       $(id)?.setAttribute("aria-pressed", String(active));
     }
     if ($("historyRangeLabel")) $("historyRangeLabel").hidden = !bars;
+    $("resetBarSegmentBtn").hidden = !bars || !ui.history?.focusedSegment;
     const recastCompany = !!BAR_RECAST_HISTORIES[ui.company?.id];
     if ($("barBasisLabel")) $("barBasisLabel").hidden = !bars || !recastCompany;
     if ($("barBasisSelect")) {
@@ -569,9 +596,13 @@
     if ($("editingActions")) $("editingActions").hidden = !state.editor.enabled || bars || ui.table;
     if (refs.editImageBtn) refs.editImageBtn.setAttribute("aria-pressed", String(state.editor.enabled));
     if (refs.resetImageBtn) refs.resetImageBtn.textContent = "重置排版";
-    const basis = ui.history?.basis === "recast" ? ui.history.basisNoteZh : "历史分类按可比口径归并";
+    const basis = ui.history?.basis === "recast" ? "最新口径重列" : "按可比口径归并";
+    const focus = ui.history?.focusedSegment;
+    const hint = focus
+      ? (ui.history.quarters.some(q => q.segmentMap[focus.key] == null) ? " · “—” 表示该期无分部数据" : "")
+      : " · 点按柱块或图例查看单项营收";
     $("chartCaption").textContent = ui.table ? "表格可横向滚动，支持导出 CSV" :
-      bars ? `当前显示 ${ui.history?.quarters?.length || 0} 期 · ${basis}` : "点按图中节点查看金额和营收占比";
+      bars ? `共 ${ui.history?.quarters?.length || 0} 期 · ${basis}${hint}` : "点按图中节点查看金额和营收占比";
     syncUndoButtons();
     syncFullscreen();
   }
@@ -608,6 +639,10 @@
     const viewBox = String(svg?.getAttribute("viewBox") || "").split(/\s+/).map(Number);
     $("exportDimensions").textContent = viewBox.length === 4 ? `原始画布 ${Math.round(viewBox[2])} × ${Math.round(viewBox[3])} px · 超清 3×` : "选择导出格式";
     syncCompany(); syncViews(); setBusy(false); persist();
+    if (ui.focusAfterRender) {
+      $(ui.focusAfterRender).focus();
+      ui.focusAfterRender = null;
+    }
   }
   function rememberEdit() {
     const key = currentEditorSessionKey();
@@ -738,6 +773,17 @@
     });
     on("chartOutput", "pointermove", showTip);
     on("chartOutput", "pointerdown", showTip);
+    on("chartOutput", "click", event => {
+      const key = event.target.closest("[data-bar-segment]")?.dataset.barSegment;
+      if (key) selectBarSegment(key);
+    });
+    on("chartOutput", "keydown", event => {
+      const key = event.target.dataset.barSegment;
+      if (!key || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      selectBarSegment(key, true);
+    });
+    on("resetBarSegmentBtn", "click", event => selectBarSegment(null, event.detail === 0));
     on("chartOutput", "pointerleave", event => { if (event.pointerType !== "touch") $("chartTip").hidden = true; });
     document.addEventListener("scroll", () => { if ($("chartTip")) $("chartTip").hidden = true; }, true);
     document.addEventListener("error", (event) => {

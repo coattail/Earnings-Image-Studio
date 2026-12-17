@@ -11,6 +11,7 @@ const state = {
   selectedCompanyId: null,
   selectedQuarter: null,
   chartViewMode: "sankey",
+  barSegmentKey: null,
   uiLanguage: "zh",
   filteredCompanyIds: [],
   currentSnapshot: null,

@@ -207,15 +207,12 @@ function updateMeta(snapshot, company, viewPayload = null) {
         : primaryDisplayCurrency;
     const segmentCount = history?.segmentStats?.length || 0;
     const availableRevenues = (history?.quarters || [])
-      .map((item) => safeNumber(item?.totalRevenueBn, null))
-      .filter((value) => value !== null && value > 0.02);
+      .map(item => safeNumber(displayedBarRevenue(history, item), null))
+      .filter(value => value > (history.focusedSegment ? 0 : 0.02));
     const earliestRevenue = availableRevenues.length ? availableRevenues[0] : safeNumber(snapshot?.revenueBn);
     const latestRevenue = availableRevenues.length ? availableRevenues[availableRevenues.length - 1] : safeNumber(snapshot?.revenueBn);
     const growthPct = earliestRevenue > 0.02 ? ((latestRevenue / earliestRevenue - 1) * 100) : null;
-    refs.chartTitle.textContent =
-      currentChartLanguage() === "en"
-        ? `${displayChartTitle(company.nameEn)} Revenue by Segment`
-        : `${company.nameZh || company.nameEn} 分部营收趋势`;
+    refs.chartTitle.textContent = barChartTitle(company, history?.focusedSegment);
     refs.chartMeta.textContent =
       currentChartLanguage() === "en"
         ? `${companyDisplay(company)} · ${quarterCount}/${requestedQuarterCount} ${windowUnitLabel} · Segment trend view`
@@ -382,6 +379,7 @@ async function renderCurrent() {
     if (isBarsMode) {
       const barRenderResult = EarningsVizRuntime.render.renderRevenueSegmentBarsSvg(snapshot, company, {
         maxQuarters: state.historyRange || 30,
+        segmentKey: state.barSegmentKey,
         onSegment: (quarter, key, value) => marks.segments.push({ quarter, key, value }),
         basis: canUseRecastBarHistory(company, snapshot.quarterKey) ? state.barHistoryBasis : "reported",
       });
@@ -403,13 +401,15 @@ async function renderCurrent() {
     if (!isBarsMode) {
       tightenRenderedSvgViewport();
     }
+    // A different period or reporting basis may no longer include the segment.
+    state.barSegmentKey = barHistory?.focusedSegment?.key || null;
     updateMeta(snapshot, company, { history: barHistory });
     updateCalibrationUi(snapshot, company);
     bindInteractiveEditor(snapshot);
     globalThis.EarningsDesk?.refresh(snapshot, company, barHistory, marks);
     setStatus(
       currentChartViewMode() === "bars"
-        ? `已更新 ${company.nameEn} ${quarterKey} 分部趋势图。`
+        ? `已更新 ${barChartTitle(company, barHistory?.focusedSegment)}（${quarterKey}）。`
         : `已更新 ${company.nameEn} ${quarterKey} 利润桥图。`
     );
   } catch (error) {
@@ -443,7 +443,7 @@ function currentFilenameStem() {
   if (!snapshot || !company) return "earnings-image";
   const modeSuffix =
     currentChartViewMode() === "bars"
-      ? "segment-bars"
+      ? (state.barSegmentKey ? `segment-bars-${state.barSegmentKey}` : "segment-bars")
       : snapshot.mode === "pixel-replica"
         ? "replica"
         : "template";
@@ -451,8 +451,16 @@ function currentFilenameStem() {
 }
 
 function currentSvgText() {
-  const svg = refs.chartOutput?.querySelector("svg");
+  let svg = refs.chartOutput?.querySelector("svg");
   if (!svg) return null;
+  if (svg.querySelector("[data-bar-segment]")) {
+    // Only the live preview has interactive legend buttons and hit targets.
+    svg = svg.cloneNode(true);
+    svg.setAttribute("role", "img");
+    svg.querySelectorAll("[data-bar-segment]").forEach(node => {
+      for (const attr of ["data-bar-segment", "tabindex", "role", "aria-label"]) node.removeAttribute(attr);
+    });
+  }
   return new XMLSerializer().serializeToString(svg);
 }
 
@@ -610,6 +618,7 @@ async function automationRenderSelection(options = {}) {
   state.selectedCompanyId = requestedCompanyId;
   state.selectedQuarter = options.quarterKey ? String(options.quarterKey).trim() : null;
   state.chartViewMode = options.viewMode === "bars" ? "bars" : "sankey";
+  state.barSegmentKey = null;
   state.editor.selectedNodeId = null;
   state.editor.dragging = null;
   syncChartModeToggleUi();

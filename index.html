@@ -6,13 +6,13 @@
     <title>财报分析工作台 · Earnings Desk</title>
     <meta name="description" content="从营收结构到利润流向，查看全球公司财报、核验数据来源并导出高清图表。" />
     <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=e5e8d57305703f29" />
+    <link rel="stylesheet" href="style.css?v=37edbde8e36942f2" />
     <link rel="preload" as="fetch" href="./data/dataset-index.json?v=20261104-fast-startup" crossorigin />
     <link rel="preload" as="fetch" href="./data/logo-index.json?v=20261104-fast-startup" crossorigin />
     <link rel="preload" as="fetch" href="./data/supplemental-components.json?v=20261104-fast-startup" crossorigin />
     <link rel="preload" as="fetch" href="./data/learned-sankey-layouts.json?v=20261104-fast-startup" crossorigin />
     <!-- app scripts:start -->
-    <script defer src="assets/earnings-app.d4228ae1cf31846c.js"></script>
+    <script defer src="assets/earnings-app.a73ce08fec633674.js"></script>
     <!-- app scripts:end -->
   </head>
   <body>
@@ -140,6 +140,7 @@
               <div class="view-tabs" role="group" aria-label="图表类型">
                 <button id="sankeyTab" class="view-tab is-active" aria-pressed="true"><svg aria-hidden="true" class="icon flow"><use href="#i-flow"/></svg> 利润流向</button>
                 <button id="barsTab" class="view-tab" aria-pressed="false"><svg aria-hidden="true" class="icon bars"><use href="#i-bars"/></svg> 营收趋势</button>
+                <button id="resetBarSegmentBtn" type="button" class="tool-btn" hidden><svg aria-hidden="true" class="icon left"><use href="#i-left"/></svg>返回整体营收</button>
               </div>
               <div class="view-tools">
                 <label id="barBasisLabel" hidden><select id="barBasisSelect" aria-label="分部历史口径"><option value="recast">最新口径重列</option><option value="reported">原始披露</option></select></label>

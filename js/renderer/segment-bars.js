@@ -44,12 +44,16 @@ function barChartRectIntersectionArea(left, right, padding = 0) {
   return intersectionWidth * intersectionHeight;
 }
 
+function displayedBarRevenue(history, quarter) {
+  return history.focusedSegment ? quarter.segmentMap[history.focusedSegment.key] : quarter.totalRevenueBn;
+}
+
 function collectBarChartLogoObstacleRects({ baselineY, barStartX, barWidth, barGap, valueScale, history }) {
   return (history?.quarters || []).reduce((rects, quarter, quarterIndex) => {
-    const totalRevenueBn = safeNumber(quarter?.totalRevenueBn);
-    if (!(totalRevenueBn > 0.005)) return rects;
+    const revenueBn = safeNumber(displayedBarRevenue(history, quarter));
+    if (!(revenueBn > 0.005)) return rects;
     const x = barStartX + quarterIndex * (barWidth + barGap);
-    const top = baselineY - Math.max(totalRevenueBn * valueScale, 1.2);
+    const top = baselineY - Math.max(revenueBn * valueScale, 1.2);
     rects.push({
       left: x - 4,
       top: top - 8,
@@ -381,20 +385,48 @@ function formatBarAxisTick(value, step) {
   return Number(numeric.toFixed(decimals)).toString();
 }
 
+// Select from the final, comparable series so the values match the clicked
+// stack exactly. Keep company totals intact for shares and the data table.
+function focusBarSegment(history, key) {
+  if (!history || !key) return history;
+  const segment = history.segmentStats.find(item => item.key === key);
+  if (!segment) return history;
+  const peak = Math.max(...history.quarters.map(q => safeNumber(q.segmentMap[key])));
+  if (!(peak > 0.005)) return history;
+  return {
+    ...history,
+    focusedSegment: segment,
+    segmentStats: [segment],
+    stackOrder: [key],
+    taxonomyBreaks: (history.taxonomyBreaks || []).filter(item => item.affectedKeys?.includes(key)),
+    maxRevenueBn: peak,
+    maxStackRevenueBn: peak,
+  };
+}
+
+function barChartTitle(company, segment) {
+  const en = currentChartLanguage() === "en";
+  const name = en ? displayChartTitle(company?.nameEn) : company?.nameZh || company?.nameEn || "";
+  if (!segment) return en ? `${name} Revenue by Segment` : `${name} 分部营收趋势`;
+  const label = localizedBarSegmentName(segment);
+  const subject = label.startsWith(name) ? label : `${name} · ${label}`;
+  if (en) return /revenue$/i.test(label) ? subject : `${subject} Revenue`;
+  return `${subject}${/(营收|收入)$/.test(label) ? "趋势" : "营收趋势"}`;
+}
+
 function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   const width = 2048;
   const height = 1325;
   const configuredMaxQuarters = safeNumber(company?.classificationPolicy?.maxBarQuarters, 30);
-  const history = buildRevenueSegmentBarHistory(
+  const fullHistory = buildRevenueSegmentBarHistory(
     company,
     snapshot?.quarterKey,
     safeNumber(options.maxQuarters, configuredMaxQuarters),
     { basis: options.basis }
   );
-  const chartTitle =
-    currentChartLanguage() === "en"
-      ? `${displayChartTitle(company?.nameEn || "")} Revenue by Segment`
-      : `${company?.nameZh || company?.nameEn || ""} 分部营收趋势`;
+  const history = focusBarSegment(fullHistory, options.segmentKey);
+  const focused = history?.focusedSegment;
+  const chartTitle = barChartTitle(company, focused);
   if (!history || !history.quarters.length) {
     return {
       svg: `
@@ -427,10 +459,13 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   const titleX = width / 2;
   const titleY = 146;
   const titleLength = String(chartTitle || "").length;
-  const titleFontSize =
+  const defaultTitleSize =
     currentChartLanguage() === "en"
       ? Math.round(clamp(88 - Math.max(titleLength - 30, 0) * 1.25, 56, 88) * 0.85)
       : clamp(80 - Math.max(titleLength - 16, 0) * 1.75, 52, 80);
+  const titleFontSize = focused
+    ? Math.min(defaultTitleSize, Math.floor(1300 / approximateTextWidth(chartTitle, 1)))
+    : defaultTitleSize;
 
   const latestQuarter = history.quarters[history.quarters.length - 1] || null;
   const latestPeriodEndRaw =
@@ -440,7 +475,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
     "";
   const latestFiscalLabel = latestQuarter?.label || compactFiscalLabel(snapshot?.fiscalLabel || "") || "";
   const latestPeriodEnd = localizePeriodEndLabel(latestPeriodEndRaw);
-  const legendItems = history.segmentStats;
+  const legendItems = focused ? [] : history.segmentStats;
   const legendTop = 218;
   const legendAreaLeft = plotLeft + 120;
   const legendAreaRight = plotRight - 120;
@@ -527,7 +562,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
       legendLayout = buildLegendRows(legendFontSize, { truncate: true });
     }
   }
-  const legendRows = legendLayout.rows;
+  const legendRows = legendItems.length ? legendLayout.rows : [];
   const legendRowWidths = legendLayout.rowWidths;
   const legendLineHeight = Math.round(legendFontSize * 1.12);
   const legendTotalHeight = legendRows.length * legendLineHeight + Math.max(0, legendRows.length - 1) * legendRowGap;
@@ -548,7 +583,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   // Samsung and a few other issuers report business-unit sales before intersegment
   // eliminations, so the stacked total can exceed consolidated revenue. Scale against
   // the actual stack and keep explicit headroom below the legend.
-  const scaleMaxRevenueBn = Math.max(history.maxRevenueBn, history.maxStackRevenueBn || 0, 1) * 1.06;
+  const scaleMaxRevenueBn = Math.max(history.maxRevenueBn, history.maxStackRevenueBn || 0) * 1.06;
   const valueScale = chartHeight / scaleMaxRevenueBn;
   const barCornerRadius = Math.min(14, Math.max(6, barWidth * 0.24));
   const topQuarterFontSize = currentChartLanguage() === "en" ? 58 : 56;
@@ -580,6 +615,9 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   }
   const titleHalfWidth = approximateTextWidth(chartTitle, titleFontSize) / 2;
   const unitLabelX = Math.max(18, plotLeft - 72);
+  // Even without a legend the last line must clear the top of the axis.
+  const unitBottomY = Math.min(legendTop + 48, chartTop - yLabelFontSize - 4);
+  const unitTopY = unitBottomY - 30;
   const unitLabelWidth = Math.max(
     approximateTextWidth(unitLines.line1, yLabelFontSize),
     approximateTextWidth(unitLines.line2, yLabelFontSize)
@@ -594,9 +632,9 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
     },
     {
       left: unitLabelX - 10,
-      top: legendTop - 2,
+      top: unitTopY - yLabelFontSize,
       right: unitLabelX + unitLabelWidth + 14,
-      bottom: legendTop + 58,
+      bottom: unitBottomY + 10,
       logoPadding: 24,
     },
   ];
@@ -785,12 +823,10 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
               )}</text>`
             : ""
         }
-        <text x="${Math.max(18, plotLeft - 72).toFixed(2)}" y="${(legendTop + 18).toFixed(2)}" text-anchor="start" font-size="${yLabelFontSize}" font-weight="700" fill="${axisText}">${escapeHtml(
-    unitLines.line1
-  )}</text>
-        <text x="${Math.max(18, plotLeft - 72).toFixed(2)}" y="${(legendTop + 48).toFixed(2)}" text-anchor="start" font-size="${yLabelFontSize}" font-weight="700" fill="${axisText}">${escapeHtml(
-    unitLines.line2
-  )}</text>
+        <g data-bar-unit="true" text-anchor="start" font-size="${yLabelFontSize}" font-weight="700" fill="${axisText}">
+          <text x="${unitLabelX}" y="${unitTopY}">${escapeHtml(unitLines.line1)}</text>
+          <text x="${unitLabelX}" y="${unitBottomY}">${escapeHtml(unitLines.line2)}</text>
+        </g>
         ${
           hasConvertedCurrency
             ? `<text x="${fxNoteX}" y="${fxNoteY.toFixed(2)}" text-anchor="start" font-size="${fxNoteFontSize}" fill="#7B8490">${
@@ -810,12 +846,13 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
       const swatchY = rowY + (legendLineHeight - swatchSize) / 2;
       const textX = swatchX + swatchSize + swatchGap;
       const textY = rowY + legendFontSize * 0.82;
+      svg += `<g data-bar-legend="${escapeHtml(entry.item.key)}">`;
       svg += `<rect x="${swatchX.toFixed(2)}" y="${swatchY.toFixed(2)}" width="${swatchSize}" height="${swatchSize}" rx="${
         swatchSize * 0.24
       }" fill="${entry.item.color}"></rect>`;
       svg += `<text x="${textX.toFixed(2)}" y="${textY.toFixed(2)}" text-anchor="start" font-size="${legendFontSize}" font-weight="700" fill="${axisText}">${escapeHtml(
         entry.label
-      )}</text>`;
+      )}</text></g>`;
     });
   });
 
@@ -832,7 +869,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   svg += `<line x1="${plotLeft}" y1="${baselineY}" x2="${plotRight}" y2="${baselineY}" stroke="#C9CED6" stroke-width="2.2" data-bar-axis="true"></line>`;
   svg += taxonomyBreakAnnotations;
   svg += `
-    <g opacity="0.98" data-bar-chart-logo="true" data-logo-zone-left="${chartLogoZone.left.toFixed(2)}" data-logo-zone-top="${chartLogoZone.top.toFixed(
+    <g opacity="${company?.id === "alphabet" ? 1 : 0.98}" data-bar-chart-logo="true" data-logo-zone-left="${chartLogoZone.left.toFixed(2)}" data-logo-zone-top="${chartLogoZone.top.toFixed(
       2
     )}" data-logo-zone-right="${chartLogoZone.right.toFixed(2)}" data-logo-zone-bottom="${chartLogoZone.bottom.toFixed(2)}">
       ${renderCorporateLogo(chartLogoKey, chartLogoPlacement.x.toFixed(2), chartLogoPlacement.y.toFixed(2), {
@@ -875,7 +912,10 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
       }
       cursorBottom = y;
     });
-    if (!activeKeys.length) {
+    if (!activeKeys.length && focused) {
+      const label = quarter.segmentMap[focused.key] === 0 ? "0" : "—";
+      svg += `<text x="${x + barWidth / 2}" y="${baselineY - 12}" text-anchor="middle" font-size="22" fill="${mutedText}">${label}</text>`;
+    } else if (!activeKeys.length) {
       options.onSegment?.(quarter, null, null);
       const placeholderHeight = 8;
       const placeholderY = baselineY - placeholderHeight;
