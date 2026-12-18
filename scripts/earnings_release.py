@@ -225,6 +225,18 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
             financials[quarter] = candidate
     for quarter, entry in parse_inline_statements(html, company.get("id", ""), url).items():
         financials[quarter] = entry
+    if company.get("id") == "micron" and "Quarterly Financial Results" in text:
+        # FQ1-27 and "1st Qtr." share the same GAAP column but neither is a
+        # generic calendar-quarter heading. Keep the issuer's dated statement.
+        from micron_ir import parse_release_html
+        parsed = parse_release_html(html, url, filed)
+        entry = parsed["financial"]
+        entry.update(officialRevenueSegments=parsed["segments"],
+                     officialSegmentAxis="MicronBusinessUnit", officialSegmentSource=parsed["source"],
+                     officialRevenueStyle="micron-business-unit-bridge", statementFiscalPeriodSource="official-heading")
+        for row in entry.get("officialOpexBreakdown", []):
+            row.update(sourceUrl=url, filingDate=filed)
+        financials[parsed["quarter"]] = entry
     result = {}
     for quarter, entry in financials.items():
         entry.pop("_consolidated", None)
@@ -250,6 +262,9 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
             entry['statementFiscalPeriodSource'] = 'official-heading'
         entry["parserFinancialFieldSources"] = {k: "official" for k in CORE if isinstance(entry.get(k), (float, int))}
         entry["parserFinancialValidation"] = {"status": "high" if complete_quarter(entry) else "partial", "sourceUrl": url}
+        if company.get("id") == "micron":
+            from universal_parser import _validate_financial_entry
+            entry["parserFinancialValidation"] = _validate_financial_entry(entry)
         result[quarter] = entry
     # A release commonly includes the same quarter last year. Use those actual
     # comparative columns even when the local historical cache has a gap.
@@ -399,6 +414,16 @@ def supplement_cached_release(payload: dict) -> dict:
             entry["fiscalLabel"] = f"FY{entry['fiscalYear']} {entry['fiscalQuarter']}"
     financials[quarter] = {**current, **{key: value for key, value in entry.items() if value is not None or key not in current}}
     payload["quarters"] = sorted(financials)
+    if payload["id"] == "micron" and entry.get("officialRevenueSegments"):
+        from micron_ir import build_revenue_structure_payload
+        supplement = build_revenue_structure_payload(dict(quarter=quarter, segments=entry["officialRevenueSegments"],
+            sourceUrl=entry["statementSourceUrl"], filingDate=release["filingDate"]))
+        history = payload.setdefault("officialRevenueStructureHistory", {})
+        history.setdefault("quarters", {}).update(supplement["quarters"])
+        for key in ("officialSegmentHistory", "officialRevenueStructureHistory"):
+            filings = payload.setdefault(key, {}).setdefault("filingsUsed", [])
+            filings.extend(f for f in supplement["filingsUsed"] if f not in filings)
+        payload["statementSourceUrl"] = entry["statementSourceUrl"]
     if payload["id"] == "oracle" and entry.get("officialRevenueStyle") == "oracle-revenue-bridge":
         history = payload.setdefault("officialRevenueStructureHistory", {})
         history.setdefault("quarters", {})[quarter] = {

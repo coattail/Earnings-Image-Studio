@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import urllib.request
 from copy import deepcopy
@@ -7,7 +8,7 @@ from datetime import date
 from html import unescape
 from http.client import IncompleteRead
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -55,6 +56,26 @@ def fetch_text(url: str, timeout: int = 30) -> str:
 
 
 def discover_latest_release_url(quarterly_results_html: str) -> str | None:
+    # Micron's Q4 widget now renders links from JSON. The years are newest
+    # first but each year's documents run from Q1 to Q4, including blanks.
+    releases = {}
+    for match in re.finditer(r"\bdocumentCategoryData\s*:\s*(?=\[)", quarterly_results_html):
+        try:
+            categories, _ = json.JSONDecoder().raw_decode(quarterly_results_html, match.end())
+        except ValueError:
+            continue
+        for category in categories:
+            if category.get("category") != "Press release":
+                continue
+            for year in category.get("data", []):
+                for doc in year.get("documents", []):
+                    period = f"{year.get('year')}{doc.get('text')}"
+                    link = urlparse(urljoin(MICRON_INVESTOR_BASE_URL, doc.get("link") or ""))
+                    if (re.fullmatch(r"20\d\dQ[1-4]", period) and link.netloc == "investors.micron.com"
+                            and link.path.startswith("/news/press-release/") and "reports" in link.path.lower()):
+                        releases[period] = link._replace(scheme="https").geturl()
+    if releases:
+        return releases[max(releases)]
     soup = BeautifulSoup(quarterly_results_html, "html.parser")
     for anchor in soup.find_all("a", href=True):
         href = str(anchor.get("href") or "")
@@ -138,6 +159,9 @@ def _extract_fiscal_period(soup: BeautifulSoup) -> tuple[int, int]:
     if not title:
         title_node = soup.find("title")
         title = title_node.get_text(" ", strip=True) if title_node else ""
+    # EDGAR's HTML title is often just "Document". Use the release heading
+    # and the first reported column, never a forward-looking outlook table.
+    title += " " + _table_text(soup)[:1200]
     match = re.search(r"\b(first|second|third|fourth)\s+quarter\s+of\s+fiscal\s+(20\d{2})\b", title, re.IGNORECASE)
     if not match:
         match = re.search(
@@ -149,10 +173,7 @@ def _extract_fiscal_period(soup: BeautifulSoup) -> tuple[int, int]:
     return int(match.group(2)), FISCAL_QUARTER_WORDS[match.group(1).lower()]
 
 
-def _extract_period_end(soup: BeautifulSoup) -> str:
-    table = _find_table(soup, "CONSOLIDATED STATEMENTS OF OPERATIONS")
-    if table is None:
-        table = _find_table(soup, "Quarterly Financial Results")
+def _extract_period_end(table: Any) -> str:
     if table is None:
         raise RuntimeError("Unable to find Micron operations table.")
     text = _table_text(table)
@@ -169,12 +190,22 @@ def _calendar_quarter(period_end: str) -> str:
 
 def _financial_entry(soup: BeautifulSoup, source_url: str, filing_date: str) -> dict[str, Any]:
     fiscal_year, fiscal_quarter = _extract_fiscal_period(soup)
-    period_end = _extract_period_end(soup)
     summary_table = _find_table(soup, "Quarterly Financial Results")
     operations_table = _find_table(soup, "CONSOLIDATED STATEMENTS OF OPERATIONS")
+    if operations_table is None:
+        # SEC exhibits place the heading outside the dated "1st Qtr." table.
+        operations_table = _find_table(soup, "Cost of goods sold")
+    period_end = _extract_period_end(operations_table or summary_table)
     cash_table = _find_table(soup, "GAAP net cash provided by operating activities")
+    balance_table = _find_table(soup, "Total liabilities and equity")
     if summary_table is None:
         raise RuntimeError("Unable to find Micron quarterly financial table.")
+    heading = _table_text(summary_table)
+    if not re.search(r"\bin millions\b", heading, re.I) or not re.search(r"(?<!Non-)\bGAAP\b", heading, re.I):
+        raise ValueError("Micron quarterly GAAP amounts in millions were not identified.")
+    first_column = re.search(r"\bFQ([1-4])-(\d{2})\b", heading, re.I)
+    if first_column and first_column.groups() != (str(fiscal_quarter), str(fiscal_year)[-2:]):
+        raise ValueError("Micron fiscal heading and first quarterly column disagree.")
     summary_rows = _cell_rows(summary_table)
     operations_rows = _cell_rows(operations_table) if operations_table is not None else []
     cash_rows = _cell_rows(cash_table) if cash_table is not None else []
@@ -184,6 +215,10 @@ def _financial_entry(soup: BeautifulSoup, source_url: str, filing_date: str) -> 
     operating_expenses = _money_bn(_first_row_value(summary_rows, "Operating expenses"))
     operating_income = _money_bn(_first_row_value(summary_rows, "Operating income"))
     net_income = _money_bn(_first_row_value(summary_rows, "Net income"))
+    for label, expected in (("Revenue", revenue), ("Operating income", operating_income), ("Net income", net_income)):
+        reported = _money_bn(_first_row_value(operations_rows, label))
+        if reported is not None and reported != expected:
+            raise ValueError(f"Micron quarterly summary and operations table disagree on {label}.")
     cost_of_revenue = _money_bn(_first_row_value(operations_rows, "Cost of goods sold"))
     rnd = _money_bn(_first_row_value(operations_rows, "Research and development"))
     sgna = _money_bn(_first_row_value(operations_rows, "Selling, general, and administrative"))
@@ -191,12 +226,17 @@ def _financial_entry(soup: BeautifulSoup, source_url: str, filing_date: str) -> 
     tax = _money_bn(_first_row_value(operations_rows, "Income tax (provision) benefit"))
     equity_income = _money_bn(_first_row_value(operations_rows, "Equity in net income (loss) of equity method investees")) or 0
     operating_cash_flow = _money_bn(_first_row_value(cash_rows, "GAAP net cash provided by operating activities"))
+    # Use the quarterly reconciliation since the main cash-flow statement can be YTD.
+    capex = _money_bn(_first_row_value(cash_rows, "Expenditures for property, plant, and equipment"))
     free_cash_flow = _money_bn(_first_row_value(cash_rows, "Adjusted free cash flow"))
+    equity = None
+    if balance_table is not None and _extract_period_end(balance_table) == period_end:
+        equity = _money_bn(_first_row_value(_cell_rows(balance_table), "Total equity"))
 
     non_operating = None
     pretax = None
     if operating_income is not None and tax is not None and net_income is not None:
-        pretax = round(net_income + abs(tax) - equity_income, 3)
+        pretax = round(net_income - tax - equity_income, 3)
         non_operating = round(pretax - operating_income, 3)
     diluted_eps = _first_row_value(summary_rows, "Diluted earnings per share (EPS)")
     if diluted_eps is None:
@@ -225,6 +265,8 @@ def _financial_entry(soup: BeautifulSoup, source_url: str, filing_date: str) -> 
         "netIncomeBn": net_income,
         "dilutedEps": diluted_eps,
         "operatingCashFlowBn": operating_cash_flow,
+        "netAssetsBn": equity,
+        "capexBn": abs(capex) if capex is not None else None,
         "freeCashFlowBn": free_cash_flow,
         "statementSource": MICRON_IR_SOURCE,
         "statementSourceUrl": source_url,
@@ -246,7 +288,14 @@ def _financial_entry(soup: BeautifulSoup, source_url: str, filing_date: str) -> 
             if numerator is not None:
                 entry[key] = round(float(numerator) / float(revenue) * 100, 3)
     if pretax and tax is not None:
-        entry["effectiveTaxRatePct"] = round(abs(float(tax)) / float(pretax) * 100, 3)
+        entry["effectiveTaxRatePct"] = round(-float(tax) / float(pretax) * 100, 3)
+    # The GAAP summary compares the latest quarter with the previous quarter
+    # and the same fiscal quarter last year. Verify the labels before using it.
+    columns = re.findall(r"\bFQ[1-4]-\d{2}\b", heading)
+    if len(columns) >= 3 and columns[2] == f"FQ{fiscal_quarter}-{(fiscal_year-1) % 100:02d}":
+        values = next((_numeric_values(row[1:]) for row in summary_rows if row[0] == "Net income"), [])
+        if len(values) >= 3 and values[2] > 0:
+            entry["netIncomeYoyPct"] = round((values[0] / values[2] - 1) * 100, 3)
     return {key: value for key, value in entry.items() if value is not None}
 
 
