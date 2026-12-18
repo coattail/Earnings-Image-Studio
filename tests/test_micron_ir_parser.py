@@ -78,6 +78,41 @@ RELEASE_HTML = """
 
 
 class MicronIrParserTests(unittest.TestCase):
+    def test_q4_widget_selects_latest_populated_quarter_on_micron_domain(self):
+        html = '''<script>widget({documentCategoryData: [
+          {"category":"Press release","data":[
+            {"year":2027,"documents":[{"text":"Q1","link":""}]},
+            {"year":2026,"documents":[
+              {"text":"Q1","link":"/news/press-release/2025/Micron-Reports-Q1"},
+              {"text":"Q2","link":"http://investors.micron.com/news/press-release/2026/Micron-Reports-Q2"},
+              {"text":"Q3","link":"https://example.org/news/press-release/2026/Micron-Reports-Q3"},
+              {"text":"Q4","link":""}]}]}
+        ], other: true})</script>'''
+        self.assertEqual(micron_ir.discover_latest_release_url(html),
+                         "https://investors.micron.com/news/press-release/2026/Micron-Reports-Q2")
+
+    def test_watcher_parses_sec_exhibit_with_external_statement_heading(self):
+        from earnings_release import parse_earnings_document
+        html = (ROOT_DIR / "tests/fixtures/micron-fy2027-q1-sec.html").read_bytes()
+        url = "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm"
+        entries, _ = parse_earnings_document(html, "release.htm", self._micron_company(), url, "2026-12-17")
+        self.assertEqual(list(entries), ["2026Q4"])
+        entry = entries["2026Q4"]
+        self.assertEqual(entry["fiscalLabel"], "FY2027 Q1")
+        self.assertEqual(entry["periodEnd"], "2026-12-03")
+        self.assertEqual(entry["statementFilingDate"], "2026-12-17")
+        self.assertEqual(entry["parserFinancialValidation"]["issues"], [])
+        for field, value in dict(revenueBn=63.613, grossProfitBn=55.165, operatingIncomeBn=52.763,
+                                 netIncomeBn=47.211, dilutedEps=41.19, taxBn=8.038, netAssetsBn=184.197,
+                                 operatingCashFlowBn=48.248, capexBn=13.210, freeCashFlowBn=36.515).items():
+            self.assertEqual(entry[field], value, field)
+        self.assertEqual([r["valueBn"] for r in entry["officialRevenueSegments"]], [20.909, 20.892, 13.485, 8.323])
+        self.assertAlmostEqual(sum(r["valueBn"] for r in entry["officialOpexBreakdown"]), 2.402)
+        self.assertTrue(all(r["sourceUrl"] == url for r in entry["officialOpexBreakdown"]))
+        for bad in [html.replace(b"FQ1-27", b"FQ2-27"), html.replace(b"63,613", b"63,000", 1)]:
+            with self.assertRaises(ValueError):
+                parse_earnings_document(bad, "release.htm", self._micron_company(), url, "2026-12-17")
+
     def test_discovers_migrated_ir_release_and_skips_call_announcement(self) -> None:
         html = '''<a href="/news/press-release/2026/Micron-Technology-to-Report-Fiscal-Fourth-Quarter-Results/default.aspx">Call</a>
         <a href="/news/press-release/2026/Micron-Technology-Inc--Reports-Record-Fiscal-Fourth-Quarter-and-Full-Year-2026-Results/default.aspx">Release</a>'''

@@ -13,6 +13,7 @@ set -euo pipefail
   tests.test_stockanalysis_financials_contracts tests.test_stockanalysis_financials_adapter \
   tests.test_earnings_pipeline_guardrails tests.test_scheduled_failure_replays \
   tests.test_nvidia_release_completion tests.test_latest_nvidia_update \
+  tests.test_micron_ir_parser tests.test_latest_micron_update \
   tests.test_universal_earnings_disclosures
 
 node --test tests/test_release_chart_render.cjs tests/test_cost_stage_clearance.cjs \
