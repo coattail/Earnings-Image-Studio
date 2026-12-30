@@ -116,9 +116,15 @@ def enrich_pdf_partition(payload, content, url, *, pages=None):
                 if len(vals)<=index: break
                 rows.append(sourced({'name':name,'nameZh':zh,'memberKey':name.lower()},vals[index]*1000,entry,url))
             if len(rows)==4:
-                entry.update(officialRevenueSegments=rows,officialRevenueStyle='samsung-business-unit-bridge',
-                    officialRevenueTaxonomyChangedFromPreviousQuarter=True,officialRevenueTaxonomyChangeVerified=True,
-                    officialRevenueTaxonomyChangeSourceUrl=url,officialRevenueDetailGroups=[])
+                prior = previous_entry(payload, quarter).get('officialRevenueSegments') or []
+                changed = bool(prior) and {key(row.get('memberKey')) for row in rows} != {key(row.get('memberKey')) for row in prior}
+                entry.update(officialRevenueSegments=rows, officialRevenueStyle='samsung-business-unit-bridge',
+                             officialRevenueTaxonomyChangedFromPreviousQuarter=changed, officialRevenueDetailGroups=[])
+                if changed:
+                    entry.update(officialRevenueTaxonomyChangeVerified=True, officialRevenueTaxonomyChangeSourceUrl=url)
+                else:
+                    entry.pop('officialRevenueTaxonomyChangeVerified', None)
+                    entry.pop('officialRevenueTaxonomyChangeSourceUrl', None)
                 entry['officialRevenueReconciliation']=sourced({'name':'Intersegment eliminations and reconciliation',
                     'nameZh':'分部间交易抵销及调节'},entry['revenueBn']-sum(r['valueBn']for r in rows),entry,url)
                 entry['officialRevenueReconciliation']['valueMethod']='reported-unit-sales-less-consolidated-revenue'

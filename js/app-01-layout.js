@@ -952,10 +952,10 @@ function prototypeLockupKeyForItem(prototypeKey, item, tier = "group") {
     if (tier === "detail") {
       if (key === "searchadvertising") return "google-search-business";
       if (key === "youtube") return "youtube-business";
-      if (key === "admob") return "admob-business";
+      if (key === "admob" && normalizeLabelKey(item.name) === "googleadmob") return "admob-business";
       return null;
     }
-    if (key === "googleplay") return "google-play-business";
+    if (key === "googleplay" && normalizeLabelKey(item.name) === "googleplay") return "google-play-business";
     if (key === "googlecloud") return "google-cloud-business";
     if (key === "adrevenue") return "google-ad-stack-business";
     return null;
@@ -3775,7 +3775,7 @@ function renderBusinessLockup(lockupKey, x, y, options = {}) {
       <g transform="translate(${x}, ${y}) scale(${scale})">
         <text x="0" y="26" font-size="22" font-weight="700" fill="#4285F4">Google Ads</text>
         <text x="0" y="50" font-size="22" font-weight="700" fill="#FF0033">YouTube</text>
-        <text x="102" y="50" font-size="22" font-weight="700" fill="#5F6368">AdMob</text>
+        <text x="102" y="50" font-size="22" font-weight="700" fill="#5F6368">Network</text>
       </g>
     `;
   }

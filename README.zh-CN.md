@@ -79,6 +79,14 @@ python3 scripts/build_dataset.py --refresh
 python3 scripts/build_dataset.py --refresh --companies nvda,aapl,googl
 ```
 
+### 核查历史营收
+
+刷新数据后运行 `node scripts/audit_bar_taxonomy.js`。加上 `--json` 可查看每家公司涉及的期间。发布检查使用实际图表逻辑，对照不同窗口的分类、金额、差额、图例和颜色。只在某一期出现的分类变化会列为复核线索，可能源自当期披露口径变更。
+
+没有可核实分部的期间只显示营收总额。已披露分部低于总额时，未归属部分单列为“未分类差额”。分部合计高于合并营收时，图中保留原金额，表格列出有符号的差额。Visa 按扣除客户激励前的营收列示。比亚迪下半年先按原币计算全年减上半年，再折算一次汇率。
+
+有披露依据的逐期修正统一由 `scripts/historical_revenue.py` 调用。用全年减前九个月计算第四季度时，需确认币种和分类一致，保存两份来源，并测试重复刷新及相邻期间的结果。
+
 ### 3. 启动网页版
 
 ```bash

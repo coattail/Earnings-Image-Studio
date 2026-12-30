@@ -264,9 +264,9 @@
     "2019Q3": {
       "calendarQuarter": "2019Q3",
       "periodEnd": "2019-09-30",
-      "fiscalYear": "2020",
+      "fiscalYear": "2019",
       "fiscalQuarter": "Q3",
-      "fiscalLabel": "FY2020 Q3",
+      "fiscalLabel": "FY2019 Q3",
       "statementCurrency": "USD",
       "revenueBn": 0.191,
       "revenueYoyPct": null,
@@ -377,7 +377,37 @@
           "officialOpexBreakdown"
         ],
         "rule": "same-normalized-category-set"
-      }
+      },
+      "officialRevenueSegments": [
+        {
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.096801,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2020-11-13",
+          "nameZh": "政府业务",
+          "qoqPct": null,
+          "mixPct": 50.7,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.09374,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2020-11-13",
+          "nameZh": "商业业务",
+          "qoqPct": null,
+          "mixPct": 49.1,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        }
+      ],
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2019Q4": {
       "calendarQuarter": "2019Q4",
@@ -489,14 +519,48 @@
           "officialOpexBreakdown"
         ],
         "rule": "same-normalized-category-set"
-      }
+      },
+      "officialRevenueSegments": [
+        {
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.102678,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2021-02-26",
+          "nameZh": "政府业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "qoqPct": 6.07,
+          "mixPct": 44.8,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.12668,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2021-02-26",
+          "nameZh": "商业业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "qoqPct": 35.14,
+          "mixPct": 55.2,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        }
+      ],
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2020Q1": {
       "calendarQuarter": "2020Q1",
       "periodEnd": "2020-03-31",
-      "fiscalYear": "2021",
+      "fiscalYear": "2020",
       "fiscalQuarter": "Q1",
-      "fiscalLabel": "FY2021 Q1",
+      "fiscalLabel": "FY2020 Q1",
       "statementCurrency": "USD",
       "revenueBn": 0.229,
       "revenueYoyPct": 56.849,
@@ -618,14 +682,44 @@
           "officialOpexBreakdown"
         ],
         "rule": "same-normalized-category-set"
-      }
+      },
+      "officialRevenueSegments": [
+        {
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.118127,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2021-05-12",
+          "nameZh": "政府业务",
+          "qoqPct": 15.05,
+          "mixPct": 51.6,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.1112,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2021-05-12",
+          "nameZh": "商业业务",
+          "qoqPct": -12.22,
+          "mixPct": 48.6,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        }
+      ],
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2020Q2": {
       "calendarQuarter": "2020Q2",
       "periodEnd": "2020-06-30",
-      "fiscalYear": "2021",
+      "fiscalYear": "2020",
       "fiscalQuarter": "Q2",
-      "fiscalLabel": "FY2021 Q2",
+      "fiscalLabel": "FY2020 Q2",
       "statementCurrency": "USD",
       "revenueBn": 0.252,
       "revenueYoyPct": 43.182,
@@ -737,7 +831,37 @@
           "officialOpexBreakdown"
         ],
         "rule": "same-normalized-category-set"
-      }
+      },
+      "officialRevenueSegments": [
+        {
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.139569,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2021-08-12",
+          "nameZh": "政府业务",
+          "qoqPct": 18.15,
+          "mixPct": 55.4,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.11232,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2021-08-12",
+          "nameZh": "商业业务",
+          "qoqPct": 1.01,
+          "mixPct": 44.6,
+          "yoyPct": null,
+          "mixYoyDeltaPp": null
+        }
+      ],
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2020Q3": {
       "calendarQuarter": "2020Q3",
@@ -860,7 +984,37 @@
           "officialOpexBreakdown"
         ],
         "rule": "same-normalized-category-set"
-      }
+      },
+      "officialRevenueSegments": [
+        {
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.162561,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2020-11-13",
+          "nameZh": "政府业务",
+          "qoqPct": 16.47,
+          "mixPct": 56.2,
+          "yoyPct": 67.93,
+          "mixYoyDeltaPp": 5.6
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.126805,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2020-11-13",
+          "nameZh": "商业业务",
+          "qoqPct": 12.9,
+          "mixPct": 43.9,
+          "yoyPct": 35.27,
+          "mixYoyDeltaPp": -5.2
+        }
+      ],
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2020Q4": {
       "calendarQuarter": "2020Q4",
@@ -979,7 +1133,41 @@
           "officialOpexBreakdown"
         ],
         "rule": "same-normalized-category-set"
-      }
+      },
+      "officialRevenueSegments": [
+        {
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.189941,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2021-02-26",
+          "nameZh": "政府业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "qoqPct": 16.84,
+          "mixPct": 59.0,
+          "yoyPct": 84.99,
+          "mixYoyDeltaPp": 14.2
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.13215,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2021-02-26",
+          "nameZh": "商业业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+          "qoqPct": 4.22,
+          "mixPct": 41.0,
+          "yoyPct": 4.32,
+          "mixYoyDeltaPp": -14.2
+        }
+      ],
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2021Q1": {
       "calendarQuarter": "2021Q1",
@@ -1080,17 +1268,30 @@
       },
       "officialRevenueSegments": [
         {
-          "name": "Commercial",
-          "nameZh": null,
-          "memberKey": "commercial",
-          "valueBn": 0.133,
-          "yoyPct": null,
-          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000006/pltr-20220331_htm.xml",
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.20842,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
           "sourceForm": "10-Q",
-          "filingDate": "2022-05-09",
-          "periodStart": "2021-01-01",
-          "periodEnd": "2021-03-31",
-          "mixPct": 39
+          "filingDate": "2021-05-12",
+          "nameZh": "政府业务",
+          "qoqPct": 9.73,
+          "mixPct": 61.1,
+          "yoyPct": 76.44,
+          "mixYoyDeltaPp": 9.5
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.132814,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2021-05-12",
+          "nameZh": "商业业务",
+          "qoqPct": 0.5,
+          "mixPct": 38.9,
+          "yoyPct": 19.44,
+          "mixYoyDeltaPp": -9.6
         }
       ],
       "officialSegmentAxis": "StatementBusinessSegmentsAxis",
@@ -1226,18 +1427,30 @@
       },
       "officialRevenueSegments": [
         {
-          "name": "Commercial",
-          "nameZh": null,
-          "memberKey": "commercial",
-          "valueBn": 0.144,
-          "yoyPct": null,
-          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000016/pltr-20220630_htm.xml",
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.232119,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
           "sourceForm": "10-Q",
-          "filingDate": "2022-08-08",
-          "periodStart": "2021-04-01",
-          "periodEnd": "2021-06-30",
-          "mixPct": 38.3,
-          "qoqPct": 8.27
+          "filingDate": "2021-08-12",
+          "nameZh": "政府业务",
+          "qoqPct": 11.37,
+          "mixPct": 61.7,
+          "yoyPct": 66.31,
+          "mixYoyDeltaPp": 6.3
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.143523,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+          "sourceForm": "10-Q",
+          "filingDate": "2021-08-12",
+          "nameZh": "商业业务",
+          "qoqPct": 8.06,
+          "mixPct": 38.2,
+          "yoyPct": 27.78,
+          "mixYoyDeltaPp": -6.4
         }
       ],
       "officialSegmentAxis": "StatementBusinessSegmentsAxis",
@@ -1388,10 +1601,10 @@
           "nameZh": null,
           "memberKey": "governmentoperating",
           "valueBn": 0.218,
-          "yoyPct": null,
-          "qoqPct": null,
+          "yoyPct": 34.1,
+          "qoqPct": -6.08,
           "mixPct": 55.6,
-          "mixYoyDeltaPp": null,
+          "mixYoyDeltaPp": -0.6,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000032/pltr-20220930_htm.xml",
           "sourceForm": "10-Q",
           "filingDate": "2022-11-07",
@@ -1406,10 +1619,10 @@
           "nameZh": null,
           "memberKey": "commercial",
           "valueBn": 0.174,
-          "yoyPct": null,
-          "qoqPct": 20.83,
+          "yoyPct": 37.22,
+          "qoqPct": 21.23,
           "mixPct": 44.4,
-          "mixYoyDeltaPp": null,
+          "mixYoyDeltaPp": 0.5,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000032/pltr-20220930_htm.xml",
           "sourceForm": "10-Q",
           "filingDate": "2022-11-07",
@@ -1451,7 +1664,7 @@
         ],
         "rule": "same-normalized-category-set"
       },
-      "officialRevenueTaxonomyChangedFromPreviousQuarter": true,
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
       "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2021Q4": {
@@ -1553,18 +1766,34 @@
       },
       "officialRevenueSegments": [
         {
-          "name": "Commercial",
-          "nameZh": null,
+          "memberKey": "governmentoperating",
+          "name": "Government Operating",
+          "valueBn": 0.238981,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312522050913/d273589d10k.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2022-02-24",
+          "nameZh": "政府业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521323920/d178745d10q.htm",
+          "qoqPct": 9.62,
+          "mixPct": 55.2,
+          "yoyPct": 25.82,
+          "mixYoyDeltaPp": -3.8
+        },
+        {
           "memberKey": "commercial",
-          "valueBn": 0.194,
-          "yoyPct": null,
-          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000011/pltr-20221231_htm.xml",
-          "sourceForm": "10-K",
-          "filingDate": "2023-02-21",
-          "periodStart": "2021-10-01",
-          "periodEnd": "2021-12-31",
+          "name": "Commercial",
+          "valueBn": 0.193886,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312522050913/d273589d10k.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2022-02-24",
+          "nameZh": "商业业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521323920/d178745d10q.htm",
+          "qoqPct": 11.43,
           "mixPct": 44.8,
-          "qoqPct": 11.49
+          "yoyPct": 46.72,
+          "mixYoyDeltaPp": 3.7
         }
       ],
       "officialSegmentAxis": "StatementBusinessSegmentsAxis",
@@ -1598,7 +1827,7 @@
         ],
         "rule": "same-normalized-category-set"
       },
-      "officialRevenueTaxonomyChangedFromPreviousQuarter": true,
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
       "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2022Q1": {
@@ -1704,10 +1933,10 @@
           "nameZh": null,
           "memberKey": "governmentoperating",
           "valueBn": 0.242,
-          "yoyPct": null,
-          "qoqPct": null,
+          "yoyPct": 16.11,
+          "qoqPct": 1.26,
           "mixPct": 54.3,
-          "mixYoyDeltaPp": null,
+          "mixYoyDeltaPp": -6.9,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000044/pltr-20230331_htm.xml",
           "sourceForm": "10-Q",
           "filingDate": "2023-05-09",
@@ -1722,10 +1951,10 @@
           "nameZh": null,
           "memberKey": "commercial",
           "valueBn": 0.205,
-          "yoyPct": 54.14,
-          "qoqPct": 5.67,
+          "yoyPct": 54.35,
+          "qoqPct": 5.73,
           "mixPct": 46,
-          "mixYoyDeltaPp": 7,
+          "mixYoyDeltaPp": 7.0,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000006/pltr-20220331_htm.xml",
           "sourceForm": "10-Q",
           "filingDate": "2022-05-09",
@@ -1767,8 +1996,8 @@
         ],
         "rule": "same-normalized-category-set"
       },
-      "officialRevenueTaxonomyChangedFromPreviousQuarter": true,
-      "officialRevenueTaxonomyChangedFromPriorYear": true
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2022Q2": {
       "calendarQuarter": "2022Q2",
@@ -1873,10 +2102,10 @@
           "nameZh": null,
           "memberKey": "governmentoperating",
           "valueBn": 0.263,
-          "yoyPct": null,
+          "yoyPct": 13.3,
           "qoqPct": 8.68,
           "mixPct": 55.6,
-          "mixYoyDeltaPp": null,
+          "mixYoyDeltaPp": -6.1,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000090/pltr-20230630_htm.xml",
           "sourceForm": "10-Q",
           "filingDate": "2023-08-08",
@@ -1891,10 +2120,10 @@
           "nameZh": null,
           "memberKey": "commercial",
           "valueBn": 0.21,
-          "yoyPct": 45.83,
+          "yoyPct": 46.32,
           "qoqPct": 2.44,
           "mixPct": 44.4,
-          "mixYoyDeltaPp": 6.1,
+          "mixYoyDeltaPp": 6.2,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000016/pltr-20220630_htm.xml",
           "sourceForm": "10-Q",
           "filingDate": "2022-08-08",
@@ -1938,7 +2167,7 @@
         "rule": "same-normalized-category-set"
       },
       "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
-      "officialRevenueTaxonomyChangedFromPriorYear": true
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2022Q3": {
       "calendarQuarter": "2022Q3",
@@ -2223,10 +2452,10 @@
           "nameZh": null,
           "memberKey": "governmentoperating",
           "valueBn": 0.293,
-          "yoyPct": null,
+          "yoyPct": 22.6,
           "qoqPct": 6.93,
           "mixPct": 57.6,
-          "mixYoyDeltaPp": null,
+          "mixYoyDeltaPp": 2.4,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000011/pltr-20221231_htm.xml",
           "sourceForm": "10-K",
           "filingDate": "2023-02-21",
@@ -2241,10 +2470,10 @@
           "nameZh": null,
           "memberKey": "commercial",
           "valueBn": 0.215,
-          "yoyPct": 10.82,
+          "yoyPct": 10.89,
           "qoqPct": 5.39,
           "mixPct": 42.2,
-          "mixYoyDeltaPp": -2.6,
+          "mixYoyDeltaPp": -2.5,
           "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000011/pltr-20221231_htm.xml",
           "sourceForm": "10-K",
           "filingDate": "2023-02-21",
@@ -2288,7 +2517,7 @@
         "rule": "same-normalized-category-set"
       },
       "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
-      "officialRevenueTaxonomyChangedFromPriorYear": true
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2023Q1": {
       "calendarQuarter": "2023Q1",
@@ -4299,19 +4528,34 @@
       },
       "officialRevenueSegments": [
         {
-          "name": "Government Operating",
-          "nameZh": null,
           "memberKey": "governmentoperating",
-          "valueBn": 0.73,
-          "yoyPct": 60.44,
-          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000011/pltr-20251231_htm.xml",
-          "sourceForm": "10-K",
+          "name": "Government Operating",
+          "valueBn": 0.729665,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000011/pltr-20251231.htm",
+          "sourceForm": "10-K / 10-Q",
           "filingDate": "2026-02-17",
-          "periodStart": "2025-10-01",
-          "periodEnd": "2025-12-31",
+          "nameZh": "政府业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165525000131/pltr-20250930.htm",
+          "qoqPct": 15.27,
           "mixPct": 51.9,
-          "qoqPct": 15.32,
+          "yoyPct": 60.37,
           "mixYoyDeltaPp": -3.1
+        },
+        {
+          "memberKey": "commercial",
+          "name": "Commercial",
+          "valueBn": 0.677137,
+          "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000011/pltr-20251231.htm",
+          "sourceForm": "10-K / 10-Q",
+          "filingDate": "2026-02-17",
+          "nameZh": "商业业务",
+          "derivedFrom": "annual-minus-nine-months",
+          "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165525000131/pltr-20250930.htm",
+          "qoqPct": 23.57,
+          "mixPct": 48.1,
+          "yoyPct": 82.03,
+          "mixYoyDeltaPp": 3.2
         }
       ],
       "officialSegmentAxis": "StatementBusinessSegmentsAxis",
@@ -4345,8 +4589,8 @@
         ],
         "rule": "same-normalized-category-set"
       },
-      "officialRevenueTaxonomyChangedFromPreviousQuarter": true,
-      "officialRevenueTaxonomyChangedFromPriorYear": true
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
+      "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2026Q1": {
       "calendarQuarter": "2026Q1",
@@ -4452,7 +4696,7 @@
           "memberKey": "governmentoperating",
           "valueBn": 0.858,
           "yoyPct": 76,
-          "qoqPct": 18,
+          "qoqPct": 17.59,
           "mixPct": 52.6,
           "mixYoyDeltaPp": -2.5,
           "sourceUrl": "https://www.fool.com/earnings/call-transcripts/2026/05/04/palantir-pltr-q1-2026-earnings-transcript/",
@@ -4467,7 +4711,7 @@
           "memberKey": "commercial",
           "valueBn": 0.774,
           "yoyPct": 95,
-          "qoqPct": 14,
+          "qoqPct": 14.3,
           "mixPct": 47.4,
           "mixYoyDeltaPp": 2.5,
           "sourceUrl": "https://www.fool.com/earnings/call-transcripts/2026/05/04/palantir-pltr-q1-2026-earnings-transcript/",
@@ -4508,7 +4752,7 @@
         ],
         "rule": "same-normalized-category-set"
       },
-      "officialRevenueTaxonomyChangedFromPreviousQuarter": true,
+      "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
       "officialRevenueTaxonomyChangedFromPriorYear": false
     },
     "2026Q2": {
@@ -4924,10 +5168,10 @@
             "nameZh": null,
             "memberKey": "governmentoperating",
             "valueBn": 0.218,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 34.1,
+            "qoqPct": -6.08,
+            "mixPct": 55.6,
+            "mixYoyDeltaPp": -0.6,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000032/pltr-20220930_htm.xml",
             "sourceForm": "10-Q",
             "filingDate": "2022-11-07",
@@ -4942,10 +5186,10 @@
             "nameZh": null,
             "memberKey": "commercial",
             "valueBn": 0.174,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 37.22,
+            "qoqPct": 21.23,
+            "mixPct": 44.4,
+            "mixYoyDeltaPp": 0.5,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000032/pltr-20220930_htm.xml",
             "sourceForm": "10-Q",
             "filingDate": "2022-11-07",
@@ -4964,10 +5208,10 @@
             "nameZh": null,
             "memberKey": "governmentoperating",
             "valueBn": 0.242,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 16.11,
+            "qoqPct": 1.26,
+            "mixPct": 54.3,
+            "mixYoyDeltaPp": -6.9,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000044/pltr-20230331_htm.xml",
             "sourceForm": "10-Q",
             "filingDate": "2023-05-09",
@@ -4982,10 +5226,10 @@
             "nameZh": null,
             "memberKey": "commercial",
             "valueBn": 0.205,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 54.35,
+            "qoqPct": 5.73,
+            "mixPct": 46,
+            "mixYoyDeltaPp": 7.0,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000006/pltr-20220331_htm.xml",
             "sourceForm": "10-Q",
             "filingDate": "2022-05-09",
@@ -5004,10 +5248,10 @@
             "nameZh": null,
             "memberKey": "governmentoperating",
             "valueBn": 0.263,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 13.3,
+            "qoqPct": 8.68,
+            "mixPct": 55.6,
+            "mixYoyDeltaPp": -6.1,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000090/pltr-20230630_htm.xml",
             "sourceForm": "10-Q",
             "filingDate": "2023-08-08",
@@ -5022,10 +5266,10 @@
             "nameZh": null,
             "memberKey": "commercial",
             "valueBn": 0.21,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 46.32,
+            "qoqPct": 2.44,
+            "mixPct": 44.4,
+            "mixYoyDeltaPp": 6.2,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165522000016/pltr-20220630_htm.xml",
             "sourceForm": "10-Q",
             "filingDate": "2022-08-08",
@@ -5084,10 +5328,10 @@
             "nameZh": null,
             "memberKey": "governmentoperating",
             "valueBn": 0.293,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 22.6,
+            "qoqPct": 6.93,
+            "mixPct": 57.6,
+            "mixYoyDeltaPp": 2.4,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000011/pltr-20221231_htm.xml",
             "sourceForm": "10-K",
             "filingDate": "2023-02-21",
@@ -5102,10 +5346,10 @@
             "nameZh": null,
             "memberKey": "commercial",
             "valueBn": 0.215,
-            "yoyPct": null,
-            "qoqPct": null,
-            "mixPct": null,
-            "mixYoyDeltaPp": null,
+            "yoyPct": 10.89,
+            "qoqPct": 5.39,
+            "mixPct": 42.2,
+            "mixYoyDeltaPp": -2.5,
             "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165523000011/pltr-20221231_htm.xml",
             "sourceForm": "10-K",
             "filingDate": "2023-02-21",
@@ -5561,23 +5805,349 @@
         "segments": [
           {
             "name": "Government Operating",
+            "nameZh": "政府业务",
             "memberKey": "governmentoperating",
             "valueBn": 0.858,
+            "yoyPct": 76,
+            "qoqPct": 17.59,
+            "mixPct": 52.6,
+            "mixYoyDeltaPp": -2.5,
             "sourceUrl": "https://www.fool.com/earnings/call-transcripts/2026/05/04/palantir-pltr-q1-2026-earnings-transcript/",
             "sourceForm": "earnings-call-transcript",
             "filingDate": "2026-05-04",
-            "yoyPct": 76,
-            "qoqPct": 18
+            "periodStart": "2026-01-01",
+            "periodEnd": "2026-03-31"
           },
           {
             "name": "Commercial",
+            "nameZh": null,
             "memberKey": "commercial",
             "valueBn": 0.774,
+            "yoyPct": 95,
+            "qoqPct": 14.3,
+            "mixPct": 47.4,
+            "mixYoyDeltaPp": 2.5,
             "sourceUrl": "https://www.fool.com/earnings/call-transcripts/2026/05/04/palantir-pltr-q1-2026-earnings-transcript/",
             "sourceForm": "earnings-call-transcript",
             "filingDate": "2026-05-04",
-            "yoyPct": 95,
-            "qoqPct": 14
+            "periodStart": "2026-01-01",
+            "periodEnd": "2026-03-31"
+          }
+        ]
+      },
+      "2019Q3": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.096801,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2020-11-13",
+            "nameZh": "政府业务",
+            "qoqPct": null,
+            "mixPct": 50.7,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.09374,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2020-11-13",
+            "nameZh": "商业业务",
+            "qoqPct": null,
+            "mixPct": 49.1,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          }
+        ]
+      },
+      "2019Q4": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.102678,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2021-02-26",
+            "nameZh": "政府业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "qoqPct": 6.07,
+            "mixPct": 44.8,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.12668,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2021-02-26",
+            "nameZh": "商业业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "qoqPct": 35.14,
+            "mixPct": 55.2,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          }
+        ]
+      },
+      "2020Q1": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.118127,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-05-12",
+            "nameZh": "政府业务",
+            "qoqPct": 15.05,
+            "mixPct": 51.6,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.1112,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-05-12",
+            "nameZh": "商业业务",
+            "qoqPct": -12.22,
+            "mixPct": 48.6,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          }
+        ]
+      },
+      "2020Q2": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.139569,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-08-12",
+            "nameZh": "政府业务",
+            "qoqPct": 18.15,
+            "mixPct": 55.4,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.11232,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-08-12",
+            "nameZh": "商业业务",
+            "qoqPct": 1.01,
+            "mixPct": 44.6,
+            "yoyPct": null,
+            "mixYoyDeltaPp": null
+          }
+        ]
+      },
+      "2020Q3": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.162561,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2020-11-13",
+            "nameZh": "政府业务",
+            "qoqPct": 16.47,
+            "mixPct": 56.2,
+            "yoyPct": 67.93,
+            "mixYoyDeltaPp": 5.6
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.126805,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2020-11-13",
+            "nameZh": "商业业务",
+            "qoqPct": 12.9,
+            "mixPct": 43.9,
+            "yoyPct": 35.27,
+            "mixYoyDeltaPp": -5.2
+          }
+        ]
+      },
+      "2020Q4": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.189941,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2021-02-26",
+            "nameZh": "政府业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "qoqPct": 16.84,
+            "mixPct": 59.0,
+            "yoyPct": 84.99,
+            "mixYoyDeltaPp": 14.2
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.13215,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521060650/d65934d10k.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2021-02-26",
+            "nameZh": "商业业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312520292177/d31861d10q.htm",
+            "qoqPct": 4.22,
+            "mixPct": 41.0,
+            "yoyPct": 4.32,
+            "mixYoyDeltaPp": -14.2
+          }
+        ]
+      },
+      "2021Q1": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.20842,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-05-12",
+            "nameZh": "政府业务",
+            "qoqPct": 9.73,
+            "mixPct": 61.1,
+            "yoyPct": 76.44,
+            "mixYoyDeltaPp": 9.5
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.132814,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521159222/d158374d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-05-12",
+            "nameZh": "商业业务",
+            "qoqPct": 0.5,
+            "mixPct": 38.9,
+            "yoyPct": 19.44,
+            "mixYoyDeltaPp": -9.6
+          }
+        ]
+      },
+      "2021Q2": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.232119,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-08-12",
+            "nameZh": "政府业务",
+            "qoqPct": 11.37,
+            "mixPct": 61.7,
+            "yoyPct": 66.31,
+            "mixYoyDeltaPp": 6.3
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.143523,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000095012321010430/d175251d10q.htm",
+            "sourceForm": "10-Q",
+            "filingDate": "2021-08-12",
+            "nameZh": "商业业务",
+            "qoqPct": 8.06,
+            "mixPct": 38.2,
+            "yoyPct": 27.78,
+            "mixYoyDeltaPp": -6.4
+          }
+        ]
+      },
+      "2021Q4": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.238981,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312522050913/d273589d10k.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2022-02-24",
+            "nameZh": "政府业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521323920/d178745d10q.htm",
+            "qoqPct": 9.62,
+            "mixPct": 55.2,
+            "yoyPct": 25.82,
+            "mixYoyDeltaPp": -3.8
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.193886,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312522050913/d273589d10k.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2022-02-24",
+            "nameZh": "商业业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000119312521323920/d178745d10q.htm",
+            "qoqPct": 11.43,
+            "mixPct": 44.8,
+            "yoyPct": 46.72,
+            "mixYoyDeltaPp": 3.7
+          }
+        ]
+      },
+      "2025Q4": {
+        "segments": [
+          {
+            "memberKey": "governmentoperating",
+            "name": "Government Operating",
+            "valueBn": 0.729665,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000011/pltr-20251231.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2026-02-17",
+            "nameZh": "政府业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165525000131/pltr-20250930.htm",
+            "qoqPct": 15.27,
+            "mixPct": 51.9,
+            "yoyPct": 60.37,
+            "mixYoyDeltaPp": -3.1
+          },
+          {
+            "memberKey": "commercial",
+            "name": "Commercial",
+            "valueBn": 0.677137,
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000011/pltr-20251231.htm",
+            "sourceForm": "10-K / 10-Q",
+            "filingDate": "2026-02-17",
+            "nameZh": "商业业务",
+            "derivedFrom": "annual-minus-nine-months",
+            "interimSourceUrl": "https://www.sec.gov/Archives/edgar/data/1321655/000132165525000131/pltr-20250930.htm",
+            "qoqPct": 23.57,
+            "mixPct": 48.1,
+            "yoyPct": 82.03,
+            "mixYoyDeltaPp": 3.2
           }
         ]
       }
@@ -5686,7 +6256,7 @@
       "overallConfidenceScore": 0.9464,
       "financialConfidenceScore": 0.9176,
       "structuralConfidenceScore": 1.0,
-      "revenueSegmentChecks": 19,
+      "revenueSegmentChecks": 29,
       "revenueSegmentMismatchCount": 0,
       "revenueSegmentSkippedChecks": 0,
       "detailGroupChecks": 0,
@@ -5705,7 +6275,7 @@
     "pixelReplicaQuarterCount": 0,
     "hasPixelReplica": false,
     "officialFinancialQuarterCount": 31,
-    "officialSegmentQuarterCount": 23,
+    "officialSegmentQuarterCount": 29,
     "officialExpenseQuarterCount": 31,
     "classification": {
       "status": "ok",
@@ -5715,9 +6285,9 @@
       "latestRevenueClassificationQuarter": "2026Q3",
       "latestExpenseClassificationQuarter": "2026Q3",
       "latestStructureHistoryQuarter": "2026Q1",
-      "revenueClassificationQuarterCount": 23,
+      "revenueClassificationQuarterCount": 29,
       "expenseClassificationQuarterCount": 31,
-      "revenueClassificationCoverageRatio": 0.7419,
+      "revenueClassificationCoverageRatio": 0.9355,
       "expenseClassificationCoverageRatio": 1.0,
       "latestRevenueClassificationLagQuarters": 0,
       "latestExpenseClassificationLagQuarters": 0,
@@ -5762,7 +6332,7 @@
         "overallConfidenceScore": 0.9464,
         "financialConfidenceScore": 0.9176,
         "structuralConfidenceScore": 1.0,
-        "revenueSegmentChecks": 19,
+        "revenueSegmentChecks": 29,
         "revenueSegmentMismatchCount": 0,
         "revenueSegmentSkippedChecks": 0,
         "detailGroupChecks": 0,

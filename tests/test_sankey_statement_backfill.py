@@ -146,8 +146,15 @@ Profit for the period   12,000   7,000'''
                 cached = json.loads((ROOT / "data/cache" / (company["id"] + ".json")).read_text())
                 self.assertEqual(cached["financials"], company["financials"])
         coca = index_by_id["coca-cola"]
-        self.assertEqual(coca["latestQuarter"], "2026Q2")
-        self.assertEqual(coca["financials"]["2026Q2"]["revenueBn"], 13.38)
+        self.assertGreaterEqual(coca["latestQuarter"], "2026Q3")
+        history = next(c for c in dataset["companies"] if c["id"] == "coca-cola")["financials"]
+        self.assertEqual(history["2026Q2"]["periodEnd"], "2026-07-03")
+        self.assertEqual(history["2026Q2"]["revenueBn"], 13.38)
+        self.assertEqual(history["2026Q3"]["periodEnd"], "2026-10-02")
+        self.assertEqual(history["2026Q3"]["revenueBn"], 13.38)
+        self.assertEqual(history["2026Q3"]["fiscalQuarter"], "Q3")
+        self.assertEqual(history["2026Q3"]["revenueQoqPct"], 0)
+        self.assertAlmostEqual(history["2026Q3"]["revenueYoyPct"], 7.427)
 
 
 if __name__ == "__main__":

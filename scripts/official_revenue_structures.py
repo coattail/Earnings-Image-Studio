@@ -16,6 +16,7 @@ from typing import Any
 from pypdf import PdfReader
 
 import micron_ir
+from revenue_history_corrections import tencent_statement_segments
 from document_parser import (
     OCRObservation,
     ensure_vision_ocr_binary as _shared_ensure_vision_ocr_binary,
@@ -3346,6 +3347,9 @@ def _parse_generic_segment_cache_records(company: dict[str, Any], refresh: bool 
 
 def parse_tencent_revenue_rows(raw_pdf_text, quarter, mode, pdf_url, filing_date):
     """Read the segment table and its narrative details from one results PDF."""
+    statement = tencent_statement_segments(raw_pdf_text, quarter, pdf_url, filing_date)
+    if statement and quarter < "2019Q1":
+        return statement, []
     pdf_text = _normalize_text_space(raw_pdf_text)
     quarter_discussion = _extract_tencent_quarter_discussion(raw_pdf_text, quarter)
     top_level_rows = [
@@ -3392,6 +3396,14 @@ def parse_tencent_revenue_rows(raw_pdf_text, quarter, mode, pdf_url, filing_date
             )
         )
         selected_top_level_values[member_key] = current_value_bn
+
+    if statement:
+        # Small values such as Others (984 million in 2023Q1) can be
+        # mistaken for the adjacent comparative by the generic row parser.
+        # Preserve narrative growth only on matching categories and amounts.
+        reported = {(r["memberKey"], r["valueBn"]): r for r in segments}
+        segments = [reported.get((r["memberKey"], r["valueBn"]), r) for r in statement]
+        selected_top_level_values = {r["memberKey"]: r["valueBn"] for r in segments}
 
     detail_groups = []
     detail_names = ["Domestic Games", "International Games", "Social Networks"]

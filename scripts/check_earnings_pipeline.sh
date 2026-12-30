@@ -14,8 +14,15 @@ set -euo pipefail
   tests.test_earnings_pipeline_guardrails tests.test_scheduled_failure_replays \
   tests.test_nvidia_release_completion tests.test_latest_nvidia_update \
   tests.test_micron_ir_parser tests.test_latest_micron_update \
-  tests.test_universal_earnings_disclosures
+  tests.test_universal_earnings_disclosures \
+  tests.test_alphabet_history tests.test_asml_history tests.test_berkshire_history \
+  tests.test_ko_lly_history tests.test_meituan_history tests.test_samsung_history \
+  tests.test_netflix_history tests.test_oil_history \
+  tests.test_revenue_history_corrections tests.test_historical_revenue
 
 node --test tests/test_release_chart_render.cjs tests/test_cost_stage_clearance.cjs \
   tests/test_startup_assets.cjs tests/test_balanced_expense_fan.cjs tests/test_built_runtime_parity.cjs \
-  tests/test_attached_branch_clearance.cjs
+  tests/test_attached_branch_clearance.cjs tests/test_bar_table_basis.cjs \
+  tests/test_bar_export_notes.cjs tests/test_historical_revenue.cjs
+
+node scripts/audit_bar_taxonomy.js

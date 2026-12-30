@@ -52,35 +52,35 @@ class KoreanCompanyUniverseTests(unittest.TestCase):
             self.assertEqual(company["quarters"][0], "2018Q1")
             self.assertGreaterEqual(len(company["quarters"]), 33)
 
-        self.assertEqual(samsung["quarters"][-1], "2026Q1")
-        self.assertEqual(sk_hynix["quarters"][-1], "2026Q3")
+        self.assertGreaterEqual(samsung["quarters"][-1], "2026Q3")
+        self.assertGreaterEqual(sk_hynix["quarters"][-1], "2026Q3")
 
-        samsung_latest = samsung["financials"]["2026Q1"]
-        self.assertEqual(samsung_latest["statementSource"], "manual-samsung-official")
-        self.assertAlmostEqual(samsung_latest["revenueBn"], 133873.444, delta=0.1)
+        samsung_q1 = samsung["financials"]["2026Q1"]
+        self.assertEqual(samsung_q1["statementSource"], "manual-samsung-official")
+        self.assertAlmostEqual(samsung_q1["revenueBn"], 133873.444, delta=0.1)
         self.assertEqual(
-            {row["memberKey"] for row in samsung_latest["officialRevenueSegments"]},
+            {row["memberKey"] for row in samsung_q1["officialRevenueSegments"]},
             {"dx", "ds", "sdc", "harman"},
         )
-        self.assertAlmostEqual(samsung_latest["officialRevenueReconciliation"]["valueBn"], -11016.7, delta=0.1)
-        samsung_segment_total = sum(float(row["valueBn"]) for row in samsung_latest["officialRevenueSegments"])
+        self.assertAlmostEqual(samsung_q1["officialRevenueReconciliation"]["valueBn"], -11016.7, delta=0.1)
+        samsung_segment_total = sum(float(row["valueBn"]) for row in samsung_q1["officialRevenueSegments"])
         self.assertAlmostEqual(
-            samsung_segment_total + samsung_latest["officialRevenueReconciliation"]["valueBn"],
-            samsung_latest["revenueBn"],
+            samsung_segment_total + samsung_q1["officialRevenueReconciliation"]["valueBn"],
+            samsung_q1["revenueBn"],
             delta=0.1,
         )
 
-        sk_hynix_latest = sk_hynix["financials"]["2026Q2"]
-        self.assertEqual(sk_hynix_latest["statementSource"], "manual-sk-hynix-official")
-        self.assertEqual(sk_hynix_latest["statementFilingDate"], "2026-07-29")
-        self.assertAlmostEqual(sk_hynix_latest["revenueBn"], 79318.7, delta=0.1)
-        self.assertAlmostEqual(sk_hynix_latest["operatingIncomeBn"], 60542.6, delta=0.1)
-        self.assertAlmostEqual(sk_hynix_latest["netIncomeBn"], 93922.6, delta=0.1)
-        sk_hynix_segments = {row["memberKey"]: row for row in sk_hynix_latest["officialRevenueSegments"]}
+        sk_hynix_q2 = sk_hynix["financials"]["2026Q2"]
+        self.assertEqual(sk_hynix_q2["statementSource"], "manual-sk-hynix-official")
+        self.assertEqual(sk_hynix_q2["statementFilingDate"], "2026-07-29")
+        self.assertAlmostEqual(sk_hynix_q2["revenueBn"], 79318.7, delta=0.1)
+        self.assertAlmostEqual(sk_hynix_q2["operatingIncomeBn"], 60542.6, delta=0.1)
+        self.assertAlmostEqual(sk_hynix_q2["netIncomeBn"], 93922.6, delta=0.1)
+        sk_hynix_segments = {row["memberKey"]: row for row in sk_hynix_q2["officialRevenueSegments"]}
         self.assertEqual(set(sk_hynix_segments), {"dram", "nand", "otherproductsservices"})
         self.assertAlmostEqual(sk_hynix_segments["dram"]["valueBn"], 57902.651, delta=0.1)
         self.assertAlmostEqual(sk_hynix_segments["nand"]["valueBn"], 21416.049, delta=0.1)
-        self.assertEqual(sk_hynix_latest["revenueClassificationSource"], "sk-hynix-official-product-mix")
+        self.assertEqual(sk_hynix_q2["revenueClassificationSource"], "sk-hynix-official-product-mix")
         self.assertEqual(sk_hynix["coverage"]["classification"]["status"], "warning")
         self.assertTrue(all("Expense classification history is sparse" in warning for warning in sk_hynix["coverage"]["classification"]["warnings"]))
         self.assertFalse(sk_hynix["coverage"]["classification"]["blockers"])

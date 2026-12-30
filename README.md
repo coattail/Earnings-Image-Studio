@@ -88,6 +88,14 @@ Refresh selected companies only:
 python3 scripts/build_dataset.py --refresh --companies nvda,aapl,googl
 ```
 
+### Audit historical revenue
+
+Run `node scripts/audit_bar_taxonomy.js` after a refresh. Add `--json` for company and period details. The publication checks use the chart runtime to verify the segment keys, amounts, reconciliation, legend and colors across reporting windows. A change confined to one quarter is flagged for review. It can be a genuine change in disclosures.
+
+Periods without business disclosures show only the revenue total. A positive difference is shown as unclassified revenue. When business sales exceed consolidated revenue, the table reports the signed difference. The bars retain the original amounts. Visa uses gross revenue before client incentives. BYD's second half uses annual revenue less the first half in the original currency, converted once.
+
+Keep documented, period-specific corrections in `scripts/historical_revenue.py` or the issuer modules it calls. For an annual amount less nine months, verify the same currency and categories and retain both source references. Test a second refresh and the adjacent periods.
+
 ### 3. Run the web app locally
 
 ```bash

@@ -255,19 +255,6 @@ function filterQuarterKeysByClassificationPolicy(company, quarterKeys = []) {
   return filteredKeys.length ? filteredKeys : quarterKeys;
 }
 
-function shouldExpandClassifiedBarQuarterWindow(company, fullQuarterKeys = [], filteredQuarterKeys = [], maxQuarters = 30) {
-  const policy = company?.classificationPolicy;
-  if (!policy?.displayOfficiallyClassifiedPeriodsOnly) return false;
-  if (!Array.isArray(fullQuarterKeys) || !Array.isArray(filteredQuarterKeys)) return false;
-  if (!fullQuarterKeys.length || filteredQuarterKeys.length >= fullQuarterKeys.length) return false;
-  const requestedWindowSize = Math.max(1, Math.floor(safeNumber(maxQuarters, 30)));
-  if (filteredQuarterKeys.length >= Math.min(requestedWindowSize, fullQuarterKeys.length)) return false;
-  const latestQuarterKey = fullQuarterKeys[fullQuarterKeys.length - 1] || null;
-  if (!latestQuarterKey) return false;
-  const latestHasRevenueAnchor = quarterHasOfficialRevenueClassification(company, latestQuarterKey) || policy.allowLatestRevenueGap === true;
-  return latestHasRevenueAnchor && filteredQuarterKeys.length >= 2;
-}
-
 function preferredQuarter(company, preferReplica, preserveSelectedQuarter = true) {
   const presetQuarters = Object.keys(company.statementPresets || {}).sort((left, right) => quarterSortValue(right) - quarterSortValue(left));
   if (preferReplica && presetQuarters.length) return presetQuarters[0];
@@ -1118,8 +1105,9 @@ function buildResidualRevenueSegment(valueBn, sourceRows = []) {
   if (residualValueBn <= 0.02) return null;
   const sourceUrl = [...(sourceRows || [])].map((item) => item?.sourceUrl).find(Boolean) || null;
   return {
-    name: "Other revenue",
-    memberKey: "otherrevenue",
+    name: "Unclassified revenue",
+    nameZh: "未分类差额",
+    memberKey: "unclassified",
     valueBn: residualValueBn,
     flowValueBn: residualValueBn,
     yoyPct: null,
@@ -1162,15 +1150,6 @@ function entryQuarterKey(company, entry) {
   return looseMatch?.[0] || null;
 }
 
-function quarterDistanceBetween(leftQuarterKey, rightQuarterKey) {
-  const leftParsed = parseQuarterKey(leftQuarterKey);
-  const rightParsed = parseQuarterKey(rightQuarterKey);
-  if (!leftParsed || !rightParsed) return null;
-  const leftIndex = leftParsed.year * 4 + (leftParsed.quarter - 1);
-  const rightIndex = rightParsed.year * 4 + (rightParsed.quarter - 1);
-  return Math.abs(leftIndex - rightIndex);
-}
-
 function resolvedBarBridgeStyle(company, entry = null, structurePayload = null, candidateRows = null) {
   const explicitStyle = String(structurePayload?.style || entry?.officialRevenueStyle || "").trim().toLowerCase();
   if (explicitStyle) return explicitStyle;
@@ -1187,145 +1166,24 @@ function resolvedBarBridgeStyle(company, entry = null, structurePayload = null, 
   return String(inferredStyle || "").trim().toLowerCase();
 }
 
-function shouldUseOfficialGroupCandidate(company, entry, structurePayload = null) {
-  if (!entry) return false;
-  const hasEntryDetailGroups = Array.isArray(entry?.officialRevenueDetailGroups) && entry.officialRevenueDetailGroups.some((item) => safeNumber(item?.valueBn) > 0.02);
-  const hasStructureDetailGroups =
-    Array.isArray(structurePayload?.detailGroups) && structurePayload.detailGroups.some((item) => safeNumber(item?.valueBn) > 0.02);
-  const officialSegmentCount =
-    Array.isArray(entry?.officialRevenueSegments) ? entry.officialRevenueSegments.filter((item) => safeNumber(item?.valueBn) > 0.02).length : 0;
-  return !!resolvedBarBridgeStyle(company, entry, structurePayload) || hasEntryDetailGroups || hasStructureDetailGroups || officialSegmentCount >= 8;
+// Only period-specific disclosures can supply a business name or amount.
+// An unidentified difference must never inherit another quarter's labels.
+function disclosedRevenueRows(company, entry, rows) {
+  if (entry?.revenueClassificationMetricMode === "annual-mix-proxy") return [];
+  const source = sanitizeOfficialStructureRows(entry, Array.isArray(rows) ? rows : []);
+  const merchandise = company?.id === "home-depot" && source.some(row => row.memberKey?.startsWith("majorproductline"));
+  return source.filter(row => {
+    if (row.syntheticInterpolated || row.metricMode === "annual-mix-proxy" || row.inferredFromQuarter ||
+        row.inferredFromTemplateQuarter || row.validationNotes?.includes("capital-bucket-disclosure")) return false;
+    // Services are included in merchandise categories, not an additional category.
+    if (merchandise && row.memberKey === "services") return false;
+    return safeNumber(row.valueBn) > 0;
+  });
 }
 
-function inferResidualRevenueSegment(company, entry, rows = []) {
-  const revenueBn = safeNumber(entry?.revenueBn, null);
-  if (!(revenueBn > 0.2) || !Array.isArray(rows) || !rows.length) return null;
-  const bridgeStyle = resolvedBarBridgeStyle(company, entry, null, rows);
-  if (!bridgeStyle) return null;
-  const currentQuarterKey = entryQuarterKey(company, entry);
-  if (
-    String(company?.id || "").toLowerCase() === "alphabet" &&
-    currentQuarterKey &&
-    quarterSortValue(currentQuarterKey) < quarterSortValue("2021Q1")
-  ) {
-    return null;
-  }
-  const coveredRevenueBn = rows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-  const residualRevenueBn = revenueBn - coveredRevenueBn;
-  if (residualRevenueBn <= Math.max(0.08, revenueBn * 0.06)) return null;
-  const presentKeys = new Set(rows.map((item) => revenueRowCanonicalKey(company, item)).filter(Boolean));
-  const blockedCandidateKeys = new Set();
-  const conflictMap = BAR_RESIDUAL_INFERENCE_CONFLICTS[String(company?.id || "").toLowerCase()] || null;
-  if (conflictMap) {
-    presentKeys.forEach((presentKey) => {
-      (conflictMap[presentKey] || []).forEach((candidateKey) => blockedCandidateKeys.add(candidateKey));
-    });
-  }
-  const candidateScores = new Map();
-  Object.entries(company?.financials || {}).forEach(([quarterKey, candidateEntry]) => {
-    if (!candidateEntry || candidateEntry === entry) return;
-    const candidateRows = sanitizeOfficialStructureRows(candidateEntry, candidateEntry?.officialRevenueSegments || []).filter(
-      (item) => safeNumber(item?.valueBn) > 0.02
-    );
-    if (!candidateRows.length) return;
-    const distance = quarterDistanceBetween(currentQuarterKey, quarterKey);
-    const distanceWeight = distance === null ? 0.08 : 1 / Math.max(distance, 1);
-    const candidateRevenueBn = safeNumber(candidateEntry?.revenueBn, null);
-    candidateRows.forEach((item) => {
-      const key = revenueRowCanonicalKey(company, item);
-      if (!key || presentKeys.has(key) || blockedCandidateKeys.has(key) || key === "otherrevenue" || isAggregateLikeSegmentLabel(item?.name || "")) return;
-      const valueShare = candidateRevenueBn > 0.02 ? clamp(safeNumber(item?.valueBn) / candidateRevenueBn, 0.04, 1.2) : 0.18;
-      const existing = candidateScores.get(key) || {
-        key,
-        name: item?.name || "Segment",
-        nameZh: item?.nameZh || "",
-        score: 0,
-        nearestDistance: Number.POSITIVE_INFINITY,
-      };
-      existing.score += distanceWeight * (0.55 + valueShare);
-      existing.nearestDistance = Math.min(existing.nearestDistance, distance ?? Number.POSITIVE_INFINITY);
-      if (!existing.nameZh && item?.nameZh) existing.nameZh = item.nameZh;
-      candidateScores.set(key, existing);
-    });
-  });
-  const ranked = [...candidateScores.values()].sort((left, right) => {
-    if (right.score !== left.score) return right.score - left.score;
-    return left.nearestDistance - right.nearestDistance;
-  });
-  if (!ranked.length) return null;
-  const topCandidate = ranked[0];
-  const secondCandidate = ranked[1] || null;
-  const minimumScore =
-    !secondCandidate && topCandidate.nearestDistance <= 24 && bridgeStyle ? 0.28 : 0.55;
-  if (topCandidate.score < minimumScore) return null;
-  if (secondCandidate && topCandidate.score < secondCandidate.score * 1.18) return null;
-  const meta = canonicalBarSegmentMeta(company?.id, topCandidate.key, topCandidate.name, topCandidate.nameZh || "");
-  const sourceRowWithMeta = rows.find((item) => item?.filingDate || item?.periodEnd || item?.sourceUrl) || null;
-  return {
-    name: meta.name || topCandidate.name || "Segment",
-    nameZh: meta.nameZh || topCandidate.nameZh || translateBusinessLabelToZh(topCandidate.name || "Segment"),
-    memberKey: topCandidate.key,
-    valueBn: Number(residualRevenueBn.toFixed(3)),
-    flowValueBn: Number(residualRevenueBn.toFixed(3)),
-    syntheticResidual: true,
-    sourceUrl: sourceRowWithMeta?.sourceUrl || null,
-    filingDate: sourceRowWithMeta?.filingDate || null,
-    periodEnd: sourceRowWithMeta?.periodEnd || entry?.periodEnd || null,
-  };
-}
-
-function resolveRenderableOfficialRevenueRows(company, entry, options = {}) {
-  const allowNearbyInterpolation = options.allowNearbyInterpolation !== false;
-  const includeSyntheticResidual = options.includeSyntheticResidual !== false;
-  const revenueBn = safeNumber(entry?.revenueBn, null);
-  const rawRows = sanitizeOfficialStructureRows(entry, entry?.officialRevenueSegments || [])
-    .filter((item) => safeNumber(item?.valueBn) > 0.02)
-    .sort((left, right) => safeNumber(right?.valueBn) - safeNumber(left?.valueBn));
-  if (rawRows.length) {
-    const nextRows = rawRows.map((item) => ({ ...item }));
-    const inferredResidual = includeSyntheticResidual ? inferResidualRevenueSegment(company, entry, nextRows) : null;
-    if (inferredResidual) {
-      nextRows.push(inferredResidual);
-      nextRows.sort((left, right) => safeNumber(right?.valueBn) - safeNumber(left?.valueBn));
-    }
-    return nextRows;
-  }
-  if (entry?.automaticEarnings || entry?.chartQuality || !allowNearbyInterpolation || !(revenueBn > 0.2)) return [];
-  const currentQuarterKey = entryQuarterKey(company, entry);
-  if (!currentQuarterKey) return [];
-  let bestCandidate = null;
-  Object.entries(company?.financials || {}).forEach(([quarterKey, candidateEntry]) => {
-    if (!candidateEntry || candidateEntry === entry) return;
-    const distance = quarterDistanceBetween(currentQuarterKey, quarterKey);
-    if (distance === null || distance > 2) return;
-    const candidateRows = resolveRenderableOfficialRevenueRows(company, candidateEntry, { allowNearbyInterpolation: false });
-    if (candidateRows.length < 2) return;
-    const candidateSum = candidateRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-    const candidateRevenueBn = safeNumber(candidateEntry?.revenueBn, null);
-    const coverageRatio = candidateRevenueBn > 0.02 ? candidateSum / candidateRevenueBn : 0;
-    if (coverageRatio < 0.62 || coverageRatio > 1.18) return;
-    const score = distance * 100 - candidateRows.length * 4 + Math.abs(coverageRatio - 1) * 20;
-    if (!bestCandidate || score < bestCandidate.score) {
-      bestCandidate = {
-        score,
-        rows: candidateRows,
-        sourceQuarterKey: quarterKey,
-      };
-    }
-  });
-  if (!bestCandidate) return [];
-  const sourceTotalBn = bestCandidate.rows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-  if (!(sourceTotalBn > 0.02)) return [];
-  const scale = revenueBn / sourceTotalBn;
-  return bestCandidate.rows
-    .map((item) => ({
-      ...item,
-      valueBn: Number((safeNumber(item?.valueBn) * scale).toFixed(3)),
-      flowValueBn: Number((safeNumber(item?.flowValueBn ?? item?.valueBn) * scale).toFixed(3)),
-      syntheticInterpolated: true,
-      inferredFromQuarter: bestCandidate.sourceQuarterKey,
-    }))
-    .sort((left, right) => safeNumber(right?.valueBn) - safeNumber(left?.valueBn));
+function resolveRenderableOfficialRevenueRows(company, entry) {
+  return disclosedRevenueRows(company, entry, entry?.officialRevenueSegments)
+    .sort((a, b) => b.valueBn - a.valueBn);
 }
 
 function finalizeCuratedOfficialSegments(selected, revenueBn, options = {}) {
@@ -1424,7 +1282,12 @@ function curatedOfficialSegments(company, entry, rows, detailGroups = []) {
   const revenueBn = safeNumber(entry?.revenueBn);
   // A reconciled, explicitly extracted partition is already disjoint. The
   // heuristic candidate search must not truncate its official categories.
-  if (entry?.revenueClassificationSource === 'official-complete-table') {
+  const keys = rows.map(row => row.memberKey || row.id || row.name);
+  const total = rows.reduce((sum, row) => sum + safeNumber(row.valueBn), 0);
+  const adjustment = safeNumber(entry?.officialRevenueReconciliation?.valueBn);
+  const reconciled = revenueBn > 0 && rows.length <= 7 && keys.every(Boolean) &&
+    new Set(keys).size === rows.length && Math.abs(total + adjustment - revenueBn) <= Math.max(.003, .001 * revenueBn);
+  if (reconciled || entry?.revenueClassificationSource === 'official-complete-table') {
     return finalizeCuratedOfficialSegments(rows, revenueBn, {preserveAllRows:true});
   }
   const rawCandidates = [...rows].filter((item) => safeNumber(item.valueBn) > 0.02).slice(0, 12);
@@ -1698,6 +1561,8 @@ function buildOfficialDetailGroups(company, entry, businessGroups = null) {
         const rightTargetKey = normalizeLabelKey(right.targetId || right.targetName || right.target || right.groupName);
         const targetOrder = (targetGroupMap.get(leftTargetKey)?.index ?? 999) - (targetGroupMap.get(rightTargetKey)?.index ?? 999);
         if (targetOrder !== 0) return targetOrder;
+        // The FY27 five-line table has its own official order.
+        if (leftTargetKey === "alibabaecommercegroup") return 0;
         const leftOrder = ALIBABA_DETAIL_ORDER[normalizeLabelKey(left.memberKey || left.name)] ?? 99;
         const rightOrder = ALIBABA_DETAIL_ORDER[normalizeLabelKey(right.memberKey || right.name)] ?? 99;
         if (leftOrder !== rightOrder) return leftOrder - rightOrder;
@@ -2307,8 +2172,7 @@ function buildHistoryHarmonizedBusinessGroups(company, quarterKey) {
   const maxQuarters = Math.max((Array.isArray(company?.quarters) ? company.quarters.length : 0) + 8, 40);
   const history = buildRevenueSegmentBarHistory(company, quarterKey, maxQuarters, { includeAllQuarters: true });
   const quarter = history?.quarters?.find((item) => item.quarterKey === quarterKey);
-  const displayScaleFactor = Math.max(safeNumber(quarter?.displayScaleFactor, 1), 0.000001);
-  const rawRows = Array.isArray(quarter?.segmentRows) ? quarter.segmentRows : [];
+  const rawRows = Array.isArray(quarter?.sourceSegmentRows) ? quarter.sourceSegmentRows : [];
   const candidateRows = rawRows.filter((item) => item?.key !== "reportedrevenue" && safeNumber(item?.valueBn) > 0.02);
   if (candidateRows.length < 2) return null;
   const compactMode = candidateRows.length >= 5;
@@ -2329,7 +2193,7 @@ function buildHistoryHarmonizedBusinessGroups(company, quarterKey) {
       name: canonicalMeta.name || item?.name || "Segment",
       nameZh: canonicalMeta.nameZh || item?.nameZh || translateBusinessLabelToZh(item?.name || "Segment"),
       displayLines: wrapLines(canonicalMeta.name || item?.name || "Segment", compactMode ? 14 : 16),
-      valueBn: Number((safeNumber(item?.valueBn) / displayScaleFactor).toFixed(3)),
+      valueBn: safeNumber(item?.valueBn),
       yoyPct: null,
       qoqPct: null,
       mixPct: null,
@@ -2381,7 +2245,7 @@ function buildReplicaTemplateSnapshot(company, entry, quarterKey) {
   const baseStructureFootnote = officialBusinessGroups
     ? "统一模板会复用模板集的版式语言，并优先使用官方财报披露的营收结构数据自动排版。"
     : historyHarmonizedBusinessGroups
-      ? `${fallbackFootnote} 当前季度的左侧营收分类由历史分部口径统一回填，以避免同一季度因观察窗口变化而丢失分类。`
+      ? `${fallbackFootnote} 左侧营收分类采用本期披露数据，与历史图使用相同的归类规则。`
       : fallbackFootnote;
   const structureFootnote = appendFootnoteOnce(baseStructureFootnote, taxonomyChangeNote);
   return {
@@ -2444,12 +2308,12 @@ function mergeOfficialRevenueStructureIntoSnapshot(snapshot, company, entry) {
     footnote: appendFootnoteOnce(snapshot.bridgeCoverageMode === "revenue-only"
       ? officialBusinessGroups
         ? `${snapshot.footnote} 该季度左侧营收结构直接取自官方财报分部披露。`
-        : snapshot.footnote?.includes("历史分部口径统一回填")
+        : snapshot.footnote?.includes("左侧营收分类采用本期披露数据")
           ? snapshot.footnote
-          : `${snapshot.footnote} 当前季度的左侧营收分类由历史分部口径统一回填，以避免同一季度因观察窗口变化而丢失分类。`
-      : officialBusinessGroups || snapshot.footnote?.includes("历史分部口径统一回填")
+          : `${snapshot.footnote} 左侧营收分类采用本期披露数据，与历史图使用相同的归类规则。`
+      : officialBusinessGroups || snapshot.footnote?.includes("左侧营收分类采用本期披露数据")
         ? snapshot.footnote
-        : `${snapshot.footnote} 当前季度的左侧营收分类由历史分部口径统一回填，以避免同一季度因观察窗口变化而丢失分类。`, taxonomyChangeNote),
+        : `${snapshot.footnote} 左侧营收分类采用本期披露数据，与历史图使用相同的归类规则。`, taxonomyChangeNote),
   };
 }
 
@@ -3082,6 +2946,8 @@ const BAR_COMPANY_PALETTE_OVERRIDES = Object.freeze({
 });
 
 const BAR_SEGMENT_CANONICAL_BY_COMPANY = Object.freeze({
+  "procter-gamble": Object.freeze({ fabrichomecare: "fabriccarehomecare" }),
+  tencent: Object.freeze({ vas: "valueaddedservices" }),
   alphabet: Object.freeze({
     googleinc: "googleservices",
     googleservices: "googleservices",
@@ -3171,6 +3037,7 @@ const NVIDIA_EDGE_COMPUTING_LEGACY_BAR_KEYS = Object.freeze(new Set([
   "gaming",
   "professionalvisualization",
   "automotive",
+  "oemip",
   "oemother",
   "oemandother",
   "oemothers",
@@ -3178,6 +3045,11 @@ const NVIDIA_EDGE_COMPUTING_LEGACY_BAR_KEYS = Object.freeze(new Set([
 ]));
 
 const BAR_SEGMENT_LABEL_OVERRIDES = Object.freeze({
+  majorproductlinebuildingmaterials: Object.freeze({ name: "Building materials", nameZh: "建筑材料" }),
+  majorproductlinehardlines: Object.freeze({ name: "Hardlines", nameZh: "五金及耐用品" }),
+  majorproductlinedcor: Object.freeze({ name: "Décor", nameZh: "装饰用品" }),
+  unclassified: Object.freeze({ name: "Unclassified revenue", nameZh: "未分类差额" }),
+  reportedrevenue: Object.freeze({ name: "Revenue total only", nameZh: "仅有营收总额" }),
   datacenter: Object.freeze({ name: "Data Center", nameZh: "数据中心" }),
   edgecomputing: Object.freeze({ name: "Edge Computing", nameZh: "边缘计算" }),
   googleservices: Object.freeze({ name: "Google Services", nameZh: "Google 服务" }),
@@ -3343,16 +3215,9 @@ const BAR_SEGMENT_COLOR_OVERRIDES_BY_COMPANY = Object.freeze({
   }),
 });
 
-const BAR_RESIDUAL_INFERENCE_CONFLICTS = Object.freeze({
-  alphabet: Object.freeze({
-    googleinc: Object.freeze(["adrevenue", "googleplay"]),
-    googleservices: Object.freeze(["adrevenue", "googleplay"]),
-  }),
-});
-
 function canonicalBarSegmentKey(companyId, rawKey, rawName = "") {
   const normalizedCompanyId = String(companyId || "").trim().toLowerCase();
-  const normalizedKey = normalizeLabelKey(rawKey || rawName);
+  const normalizedKey = normalizeLabelKey(rawKey || rawName) || String(rawKey || rawName || "").trim().toLowerCase();
   if (!normalizedKey) return normalizedKey;
   const companyAliases = BAR_SEGMENT_CANONICAL_BY_COMPANY[normalizedCompanyId] || null;
   if (companyAliases && companyAliases[normalizedKey]) {
@@ -3883,7 +3748,7 @@ function scaleBarSegmentRows(rows = [], scaleFactor = 1) {
   const scale = safeNumber(scaleFactor, 1);
   return (rows || []).map((item) => ({
     ...item,
-    valueBn: Number((safeNumber(item.valueBn) * scale).toFixed(3)),
+    valueBn: Number((safeNumber(item.valueBn) * scale).toFixed(9)),
   }));
 }
 
@@ -3903,39 +3768,30 @@ function applyIncrementalHalfYearBarPeriods(company, quarters = []) {
     if (!parsed || parsed.quarter !== 4) return;
     const firstHalf = halfYearByYear.get(parsed.year);
     if (!firstHalf) return;
-    const periodTotal = safeNumber(quarter.totalRevenueBn, 0) - safeNumber(firstHalf.totalRevenueBn, 0);
-    if (!(periodTotal > 0.02)) return;
-    const rowMeta = new Map();
-    [...(firstHalf.segmentRows || []), ...(quarter.segmentRows || [])].forEach((row) => {
-      if (!row?.key || rowMeta.has(row.key)) return;
-      rowMeta.set(row.key, row);
-    });
-    const rowKeys = [...new Set([...Object.keys(quarter.segmentMap || {}), ...Object.keys(firstHalf.segmentMap || {})])];
-    const periodRows = rowKeys
-      .map((key) => {
-        const valueBn = safeNumber(quarter.segmentMap?.[key], 0) - safeNumber(firstHalf.segmentMap?.[key], 0);
-        if (!(valueBn > 0.02)) return null;
-        const meta = rowMeta.get(key) || {};
-        const canonicalMeta = canonicalBarSegmentMeta(company?.id, key, meta.name || "Segment", meta.nameZh || "");
-        return {
-          ...meta,
-          key,
-          name: canonicalMeta.name || meta.name || "Segment",
-          nameZh: canonicalMeta.nameZh || meta.nameZh || translateBusinessLabelToZh(meta.name || "Segment"),
-          valueBn: Number(valueBn.toFixed(3)),
-        };
-      })
-      .filter(Boolean)
-      .sort((left, right) => safeNumber(right.valueBn) - safeNumber(left.valueBn));
-    if (!periodRows.length) return;
-    const periodRowTotal = periodRows.reduce((sum, row) => sum + safeNumber(row.valueBn), 0);
-    const residual = Number((periodTotal - periodRowTotal).toFixed(3));
-    if (Math.abs(residual) > 0.004) {
-      periodRows[0].valueBn = Number((safeNumber(periodRows[0].valueBn) + residual).toFixed(3));
-    }
-    quarter.segmentRows = periodRows;
-    quarter.segmentMap = Object.fromEntries(periodRows.map((row) => [row.key, safeNumber(row.valueBn)]));
-    quarter.totalRevenueBn = Number(periodTotal.toFixed(3));
+    // Subtract the two statements in their common source currency first.
+    // Using converted H1 and FY bars would turn FX movements into revenue.
+    if (quarter.sourceCurrency !== firstHalf.sourceCurrency) return;
+    const fy = safeNumber(quarter.entry?.revenueBn, null);
+    const h1 = safeNumber(firstHalf.entry?.revenueBn, null);
+    if (!(fy > h1 && h1 > 0)) return;
+    const half = new Map(firstHalf.sourceSegmentRows.map(row => [row.key, row.valueBn]));
+    const annual = quarter.sourceSegmentRows;
+    const comparable = annual.length === half.size &&
+      annual.every(row => half.has(row.key) && row.valueBn >= half.get(row.key));
+    const nativeRows = comparable
+      ? annual.map(row => ({ ...row, valueBn: row.valueBn - half.get(row.key) }))
+      : [{ key: "reportedrevenue", ...BAR_SEGMENT_LABEL_OVERRIDES.reportedrevenue, valueBn: fy - h1 }];
+    const total = Number(((fy - h1) * quarter.displayScaleFactor).toFixed(3));
+    const scaled = scaleBarSegmentRows(nativeRows, quarter.displayScaleFactor);
+    const result = reconcileBarSegmentRowsToRevenue(scaled, total);
+    quarter.segmentRows = result.rows;
+    quarter.segmentMap = Object.fromEntries(result.rows.map(row => [row.key, row.valueBn]));
+    quarter.rawSegmentRows = scaled;
+    quarter.wasReportedOnlyRaw = scaled.length === 1 && scaled[0].key === "reportedrevenue";
+    quarter.rawCoverageRatio = result.coverageRatio;
+    quarter.insufficientSegments = result.insufficientCoverage;
+    quarter.reconciliationMode = result.reconciliationMode;
+    quarter.totalRevenueBn = total;
     quarter.label = `${parsed.year} H2`;
     quarter.isDerivedIncrementalPeriod = true;
     quarter.incrementalPeriodSource = "annual-minus-half-year";
@@ -4088,39 +3944,37 @@ function applyCompanyBarSegmentRollups(entry, rows = []) {
 }
 
 function normalizeBarSourceRows(entry, rows = []) {
-  const sourceRows = sanitizeOfficialStructureRows(entry, rows || []);
+  const sourceRows = disclosedRevenueRows({ id: entry?.companyId }, entry, rows);
   if (!sourceRows.length) return [];
   const revenueBn = safeNumber(entry?.revenueBn, null);
-  const positiveRows = sourceRows.filter((item) => safeNumber(item?.valueBn) > 0.001);
-  if (!positiveRows.length) return [];
-  const rawSum = positiveRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-  const shareLikeByShape =
-    revenueBn > 0.02 &&
-    positiveRows.length >= 2 &&
-    positiveRows.every((item) => safeNumber(item?.valueBn) >= 0 && safeNumber(item?.valueBn) <= 100.5) &&
-    Math.abs(rawSum - 100) <= 4.5;
-  const normalizedRows = positiveRows
+  const normalizedRows = sourceRows
     .map((item) => {
       const metricMode = normalizeLabelKey(item?.metricMode || "");
       const mixPct = safeNumber(item?.mixPct, null);
       const rawValue = safeNumber(item?.valueBn);
-      const flowValue = safeNumber(item?.flowValueBn, rawValue);
+      // Flow widths may be reconciled for the Sankey. Bars show the disclosed amount.
       const shareLikeRow =
         revenueBn > 0.02 &&
-        (metricMode === "share" || metricMode === "mix" || metricMode === "percentage" || (shareLikeByShape && rawValue <= 100.5));
+        (metricMode === "share" || metricMode === "mix" || metricMode === "percentage");
       const resolvedSharePct = mixPct !== null && mixPct >= 0 && mixPct <= 100.5 ? mixPct : rawValue;
-      const resolvedValueBn = shareLikeRow ? (revenueBn * resolvedSharePct) / 100 : flowValue;
+      const resolvedValueBn = shareLikeRow ? (revenueBn * resolvedSharePct) / 100 : rawValue;
       return {
-        id: item.memberKey || item.id || item.name,
+        id: item.memberKey || item.id || item.key || item.name,
         name: item.name,
         nameZh: item.nameZh || translateBusinessLabelToZh(item.name || ""),
-        valueBn: Number(safeNumber(resolvedValueBn).toFixed(3)),
+        valueBn: resolvedValueBn,
         filingDate: item.filingDate || null,
         periodEnd: item.periodEnd || entry?.periodEnd || null,
       };
     })
-    .filter((item) => safeNumber(item.valueBn) > 0.02);
-  const rolledUpRows = applyCompanyBarSegmentRollups(entry, normalizedRows);
+    .filter((item) => safeNumber(item.valueBn) > 0);
+  // Resolve amended observations before scoring or summing child categories.
+  const latest = new Map();
+  for (const row of normalizedRows) {
+    const key = canonicalBarSegmentKey(entry?.companyId, row.id, row.name);
+    if (key && (!latest.has(key) || preferCanonicalBarSegmentRow(latest.get(key), row))) latest.set(key, row);
+  }
+  const rolledUpRows = applyCompanyBarSegmentRollups(entry, [...latest.values()]);
   if (String(entry?.companyId || "").toLowerCase() === "micron") {
     return normalizeMicronBarRows(entry, rolledUpRows);
   }
@@ -4215,18 +4069,21 @@ function expandBarDetailRows(company, entry, baseRows = []) {
     const cleanedRows = rows
       .filter((item) => !isAggregateLikeSegmentLabel(item?.name || ""))
       .map((item) => ({
-        id: item.memberKey || item.id || item.name,
+        id: item.memberKey || item.id || item.key || item.name,
         name: item.name,
         nameZh: item.nameZh || translateBusinessLabelToZh(item.name || ""),
         valueBn: safeNumber(item.valueBn),
         filingDate: item.filingDate || null,
         periodEnd: item.periodEnd || entry?.periodEnd || null,
       }))
-      .filter((item) => safeNumber(item?.valueBn) > 0.02)
+      .filter((item) => safeNumber(item?.valueBn) > 0)
       .sort((left, right) => safeNumber(right?.valueBn) - safeNumber(left?.valueBn));
     if (cleanedRows.length < 2) return;
+    const keyFor = row => canonicalBarSegmentKey(company?.id, row.key || row.id, row.name);
+    const otherKeys = new Set(nextRows.map(keyFor));
+    const childKeys = cleanedRows.map(keyFor);
+    if (childKeys.some(key => !key || otherKeys.has(key)) || new Set(childKeys).size !== childKeys.length) return;
     const detailValueBn = cleanedRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-    const coverageRatio = detailValueBn / Math.max(targetValueBn, 0.001);
     const projectedRowCount = nextRows.length - 1 + cleanedRows.length;
     const targetShare = targetValueBn / Math.max(totalBaseValue, 0.001);
     const priorityTargetKeys = new Set(["products", "product", "adrevenue"]);
@@ -4236,8 +4093,7 @@ function expandBarDetailRows(company, entry, baseRows = []) {
     const targetIsAggregateLike = isAggregateLikeSegmentLabel(targetRow?.name || "");
     const shouldExpand =
       projectedRowCount <= 7 &&
-      coverageRatio >= 0.72 &&
-      coverageRatio <= 1.08 &&
+      Math.abs(detailValueBn - targetValueBn) <= Math.max(0.003, 0.001 * targetValueBn) &&
       (priorityTargetKeys.has(normalizeLabelKey(targetKey)) ||
         (targetIsAggregateLike && cleanedRows.length >= 3 && targetShare >= 0.28));
     if (!shouldExpand) return;
@@ -4247,90 +4103,25 @@ function expandBarDetailRows(company, entry, baseRows = []) {
   return nextRows.sort((left, right) => safeNumber(right?.valueBn) - safeNumber(left?.valueBn));
 }
 
-function inferredResidualBarSegmentKey(company, rows = [], residualValueBn = 0, totalRevenueBn = null) {
-  const normalizedCompanyId = String(company?.id || "").trim().toLowerCase();
-  const residualValue = safeNumber(residualValueBn, 0);
-  const totalRevenue = safeNumber(totalRevenueBn, null);
-  const residualShare = totalRevenue > 0.02 ? residualValue / totalRevenue : 0;
-  const presentKeys = new Set(
-    (rows || [])
-      .map((item) => normalizeLabelKey(item?.key || item?.id || item?.memberKey || item?.name))
-      .filter(Boolean)
-  );
-
-  // Tesla 2019-2020 disclosures often provide only Services + Energy rows.
-  // The large residual is Automotive and should stay in the same taxonomy regime.
-  if (
-    normalizedCompanyId === "tesla" &&
-    residualShare >= 0.45 &&
-    !presentKeys.has("auto") &&
-    presentKeys.has("services") &&
-    presentKeys.has("energygenerationstorage")
-  ) {
-    return canonicalBarSegmentKey(company?.id, "auto", "Automotive");
-  }
-  return canonicalBarSegmentKey(company?.id, "otherrevenue", "Other revenue");
-}
-
-function reconcileBarSegmentRowsToRevenue(company, rows = [], totalRevenueBn = null, options = {}) {
-  const revenueBn = safeNumber(totalRevenueBn, null);
-  const inputRows = Array.isArray(rows) ? rows : [];
-  const segmentSum = inputRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-  const minCoverageForResidualAddition = clamp(safeNumber(options.minCoverageForResidualAddition, 0.36), 0.2, 0.94);
-  if (!(revenueBn > 0.02) || !inputRows.length) {
+function reconcileBarSegmentRowsToRevenue(rows, revenueBn) {
+  const sum = rows.reduce((total, row) => total + row.valueBn, 0);
+  const coverageRatio = revenueBn > 0 ? sum / revenueBn : null;
+  const result = { rows, coverageRatio, insufficientCoverage: false, reconciliationMode: "none" };
+  if (!(revenueBn > 0) || !rows.length) return result;
+  const gap = Number((revenueBn - sum).toFixed(3));
+  const tolerance = (rows.length + 1) * 0.0005;
+  if (gap > tolerance) {
     return {
-      rows: inputRows,
-      coverageRatio: revenueBn > 0.02 ? segmentSum / revenueBn : null,
-      insufficientCoverage: false,
-      reconciliationMode: "none",
-    };
-  }
-  const coverageRatio = segmentSum / revenueBn;
-  if (coverageRatio < minCoverageForResidualAddition) {
-    return {
-      rows: [],
-      coverageRatio,
+      ...result,
+      rows: [...rows, { key: "unclassified", ...BAR_SEGMENT_LABEL_OVERRIDES.unclassified, valueBn: gap, syntheticResidual: true }],
       insufficientCoverage: true,
-      reconciliationMode: "coverage-too-low",
+      reconciliationMode: "unclassified-difference",
     };
   }
-  let nextRows = inputRows.map((item) => ({ ...item, valueBn: safeNumber(item.valueBn) }));
-  let reconciliationMode = "none";
-  if (coverageRatio > 1.12 && segmentSum > 0.02) {
-    const scale = revenueBn / segmentSum;
-    nextRows = nextRows.map((item) => ({
-      ...item,
-      valueBn: Number((safeNumber(item.valueBn) * scale).toFixed(3)),
-    }));
-    reconciliationMode = "scaled-down";
-  } else if (coverageRatio < 0.94) {
-    const residualValue = revenueBn - segmentSum;
-    if (residualValue > 0.03) {
-      const residualKey = inferredResidualBarSegmentKey(company, nextRows, residualValue, revenueBn);
-      const residualMeta =
-        residualKey === "auto"
-          ? canonicalBarSegmentMeta(company?.id, residualKey, "Automotive", "汽车业务")
-          : canonicalBarSegmentMeta(company?.id, residualKey, "Other revenue", "其他营收");
-      const existingIndex = nextRows.findIndex((item) => item.key === residualKey);
-      if (existingIndex >= 0) {
-        nextRows[existingIndex].valueBn = Number((safeNumber(nextRows[existingIndex].valueBn) + residualValue).toFixed(3));
-      } else {
-        nextRows.push({
-          key: residualKey,
-          name: residualMeta.name,
-          nameZh: residualMeta.nameZh,
-          valueBn: Number(residualValue.toFixed(3)),
-        });
-      }
-      reconciliationMode = "residual-added";
-    }
-  }
-  return {
-    rows: nextRows.sort((left, right) => safeNumber(right.valueBn) - safeNumber(left.valueBn)),
-    coverageRatio,
-    insufficientCoverage: false,
-    reconciliationMode,
-  };
+  // Segment totals can include internal sales or exclude corporate adjustments.
+  // Keep these values intact. Tables reconcile them against consolidated revenue.
+  if (gap < -tolerance) result.reconciliationMode = "segment-total-exceeds-revenue";
+  return result;
 }
 
 function selectQuarterBarSource(company, entry, structurePayload = null) {
@@ -4381,35 +4172,6 @@ function selectQuarterBarSource(company, entry, structurePayload = null) {
 
   addCandidate("structure-history", Array.isArray(structurePayload?.segments) ? structurePayload.segments : []);
   addCandidate("official-segments", Array.isArray(entry?.officialRevenueSegments) ? entry.officialRevenueSegments : []);
-  if (String(company?.id || "").toLowerCase() !== "visa" && shouldUseOfficialGroupCandidate(company, entry, structurePayload)) {
-    let groups = null;
-    try {
-      groups = buildOfficialBusinessGroups(company, entry, { includeSyntheticResidual: false });
-    } catch (_error) {
-      groups = null;
-    }
-    const quarterKey = entryQuarterKey(company, entry);
-    const shouldSkipOfficialGroups =
-      String(company?.id || "").toLowerCase() === "alphabet" &&
-      quarterKey &&
-      quarterSortValue(quarterKey) < quarterSortValue("2021Q1");
-    if (!shouldSkipOfficialGroups && Array.isArray(groups) && groups.length) {
-      addCandidate(
-        "official-groups",
-        groups.map((item) => ({
-          memberKey: item.memberKey || item.id || item.name,
-          name: item.name,
-          nameZh: item.nameZh,
-          valueBn: item.valueBn,
-          sourceUrl: item.sourceUrl || null,
-          filingDate: item.filingDate || null,
-          periodEnd: item.periodEnd || entry?.periodEnd || null,
-          metricMode: item.metricMode || null,
-        }))
-      );
-    }
-  }
-
   let selectedCandidate = null;
   if (candidates.length) {
     candidates.sort((left, right) => {
@@ -4445,10 +4207,10 @@ function selectQuarterBarSource(company, entry, structurePayload = null) {
 
   const mergedByKey = new Map();
   rows.forEach((item) => {
-    const rawKey = normalizeLabelKey(item.id || item.name);
+    const rawKey = item.id || item.name;
     const key = canonicalBarSegmentKey(company?.id, rawKey, item.name || "");
     const valueBn = safeNumber(item.valueBn);
-    if (!key || valueBn <= 0.02) return;
+    if (!key || valueBn <= 0) return;
     const canonicalMeta = canonicalBarSegmentMeta(company?.id, key, item.name || "Segment", item.nameZh || "");
     const candidateRow = {
       key,
@@ -4464,18 +4226,10 @@ function selectQuarterBarSource(company, entry, structurePayload = null) {
     }
     const existingRow = mergedByKey.get(key);
     const preferredRow = preferCanonicalBarSegmentRow(existingRow, candidateRow) ? candidateRow : existingRow;
-    mergedByKey.set(key, {
-      ...preferredRow,
-      key,
-      valueBn: Number(Math.max(safeNumber(existingRow?.valueBn), valueBn).toFixed(3)),
-    });
+    mergedByKey.set(key, preferredRow);
   });
 
   const normalizedMergedRows = [...mergedByKey.values()]
-    .map((item) => ({
-      ...item,
-      valueBn: Number(item.valueBn.toFixed(3)),
-    }))
     .sort((left, right) => safeNumber(right.valueBn) - safeNumber(left.valueBn));
   if (String(company?.id || "").toLowerCase() === "alibaba") {
     const comparableRows = buildAlibabaComparableBarRows(entryForNormalization, normalizedMergedRows);
@@ -4490,7 +4244,7 @@ function selectQuarterBarSource(company, entry, structurePayload = null) {
             filingDate: item.filingDate || null,
             periodEnd: item.periodEnd || null,
           }))
-          .filter((item) => item.key && safeNumber(item.valueBn) > 0.02),
+          .filter((item) => item.key && safeNumber(item.valueBn) > 0),
         source: selectedCandidate?.source || "alibaba-comparable-groups",
         score: selectedCandidate?.score ?? null,
         coverageRatio: selectedCandidate?.coverageRatio ?? null,
@@ -4535,10 +4289,10 @@ const BAR_TAXONOMY_BREAK_OVERRIDES = Object.freeze({
   ]),
   amazon: Object.freeze([
     Object.freeze({
-      quarterKey: "2021Q4",
-      labelZh: "Q4 FY21 起分部口径调整",
-      labelEn: "Segment taxonomy changed from Q4 FY21",
-      id: "amazon-fy21-q4",
+      quarterKey: "2020Q3",
+      labelZh: "Q3 FY20 起按官方重列拆分广告收入",
+      labelEn: "Advertising restated from Q3 FY20",
+      id: "amazon-fy20-q3",
       affectedKeys: ["advertisingservices", "otherservices"],
     }),
   ]),
@@ -4553,16 +4307,10 @@ const BAR_TAXONOMY_BREAK_OVERRIDES = Object.freeze({
   ]),
 });
 
-function isBarTaxonomyOptionalRow(row) {
-  const key = normalizeLabelKey(row?.key || row?.memberKey || row?.id || row?.name);
-  if (!key || key === "reportedrevenue" || key === "otherrevenue") return true;
-  return isAggregateLikeSegmentLabel(row?.name || "");
-}
-
 function barTaxonomyBreakSignature(quarter) {
   return [...new Set((quarter?.segmentRows || [])
     .map((item) => normalizeLabelKey(item?.key || item?.memberKey || item?.id || item?.name))
-    .filter((key) => key && key !== "reportedrevenue" && key !== "otherrevenue" && key !== "__other_segments__"))]
+    .filter((key) => key && key !== "reportedrevenue" && key !== "otherrevenue" && key !== "othersegmentscombined" && key !== "unclassified"))]
     .sort();
 }
 
@@ -4571,7 +4319,7 @@ function barTaxonomyBreakRowMap(quarter) {
   return new Map((quarter?.segmentRows || [])
     .map((item) => {
       const key = normalizeLabelKey(item?.key || item?.memberKey || item?.id || item?.name);
-      if (!key || key === "reportedrevenue" || key === "otherrevenue" || key === "__other_segments__") return null;
+      if (!key || key === "reportedrevenue" || key === "otherrevenue" || key === "othersegmentscombined" || key === "unclassified") return null;
       return [key, {
         key,
         name: item?.name || item?.nameZh || key,
@@ -4623,6 +4371,7 @@ function buildBarTaxonomyBreaks(company, visibleQuarters = []) {
     const previousQuarter = visibleQuarters[index - 1];
     const quarter = visibleQuarters[index];
     if (!quarter?.quarterKey || seenQuarterKeys.has(quarter.quarterKey)) continue;
+    if (previousQuarter.insufficientSegments || quarter.insufficientSegments) continue;
     const source = String(quarter?.rawSegmentSource || "");
     const usesTopLevelOfficialSource =
       source === "official-segments" ||
@@ -4659,19 +4408,12 @@ function buildBarTaxonomyBreaks(company, visibleQuarters = []) {
     if (looksLikeOtherBucketRename) continue;
     if (largestChangedShare < 0.12) continue;
 
-    const phaseChanged =
-      previousQuarter?.taxonomyPhaseId !== null &&
-      previousQuarter?.taxonomyPhaseId !== undefined &&
-      quarter?.taxonomyPhaseId !== null &&
-      quarter?.taxonomyPhaseId !== undefined &&
-      previousQuarter.taxonomyPhaseId !== quarter.taxonomyPhaseId;
     const styleChanged =
       String(previousQuarter?.bridgeStyle || "") &&
       String(quarter?.bridgeStyle || "") &&
       String(previousQuarter.bridgeStyle) !== String(quarter.bridgeStyle);
     const schemaTagChanged = String(previousQuarter?.segmentSchemaTag || "") !== String(quarter?.segmentSchemaTag || "");
     const significantBreak =
-      phaseChanged ||
       styleChanged ||
       (schemaTagChanged && distance.jaccard <= 0.86) ||
       distance.jaccard <= 0.82;
@@ -4693,260 +4435,6 @@ function buildBarTaxonomyBreaks(company, visibleQuarters = []) {
   return breaks;
 }
 
-function comparableTaxonomyRows(rows = []) {
-  const cleaned = [...(rows || [])].filter((item) => item?.key && item.key !== "reportedrevenue" && safeNumber(item?.valueBn) > 0.02);
-  const nonOptional = cleaned.filter((item) => !isBarTaxonomyOptionalRow(item));
-  return nonOptional.length >= 2 ? nonOptional : cleaned;
-}
-
-function quarterComparableTaxonomyProfile(quarter) {
-  const rows = comparableTaxonomyRows(quarter?.rawSegmentRows || []);
-  const map = new Map(rows.map((item) => [item.key, item]));
-  const total = rows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-  return {
-    rows,
-    map,
-    keys: rows.map((item) => item.key),
-    total,
-  };
-}
-
-function quarterComparableTaxonomySignature(quarter) {
-  return quarterComparableTaxonomyProfile(quarter).keys.join("|");
-}
-
-function pickAnchorTaxonomyQuarter(quarters = []) {
-  for (let index = quarters.length - 1; index >= 0; index -= 1) {
-    const quarter = quarters[index];
-    if (!quarter?.hasRevenueValue || !Array.isArray(quarter?.rawSegmentRows) || quarter.rawSegmentRows.length < 2) continue;
-    if (quarter.wasReportedOnlyRaw || quarter.insufficientSegments) continue;
-    const profile = quarterComparableTaxonomyProfile(quarter);
-    if (profile.rows.length >= 2) {
-      return quarter;
-    }
-  }
-  return null;
-}
-
-function phaseAnchorQuarterScore(quarter) {
-  if (!quarter) return -1;
-  const profile = quarterComparableTaxonomyProfile(quarter);
-  return (
-    profile.rows.length * 20 +
-    safeNumber(quarter?.rawSegmentSourceScore, 0) +
-    safeNumber(quarter?.rawCoverageRatio, 0) * 12 +
-    safeNumber(quarter?.totalRevenueBn, 0) * 0.01
-  );
-}
-
-function shouldStartNewBarTaxonomyPhase(company, anchorQuarter, candidateQuarter) {
-  if (!anchorQuarter || !candidateQuarter) return false;
-  const anchorProfile = quarterComparableTaxonomyProfile(anchorQuarter);
-  const candidateProfile = quarterComparableTaxonomyProfile(candidateQuarter);
-  if (anchorProfile.rows.length < 2 || candidateProfile.rows.length < 2) return false;
-  const anchorSignature = quarterComparableTaxonomySignature(anchorQuarter);
-  const candidateSignature = quarterComparableTaxonomySignature(candidateQuarter);
-  if (anchorSignature && anchorSignature === candidateSignature) return false;
-
-  const forward = alignQuarterRowsToAnchorRegime(company, candidateQuarter, anchorQuarter);
-  const reverse = alignQuarterRowsToAnchorRegime(company, anchorQuarter, candidateQuarter);
-  const commonCount = anchorProfile.keys.filter((key) => candidateProfile.map.has(key)).length;
-  const unionSize = new Set([...anchorProfile.keys, ...candidateProfile.keys]).size || 1;
-  const jaccard = commonCount / unionSize;
-  const bundledPhaseShift =
-    (forward.comparable && forward.reason === "schema-bundled") || (reverse.comparable && reverse.reason === "schema-bundled");
-  if (bundledPhaseShift && anchorProfile.rows.length >= 3 && candidateProfile.rows.length >= 3) {
-    return true;
-  }
-  if (!forward.comparable && !reverse.comparable) {
-    return true;
-  }
-  return anchorProfile.rows.length >= 3 && candidateProfile.rows.length >= 3 && jaccard < 0.75;
-}
-
-function buildBarTaxonomyPhases(company, quarters = []) {
-  const phases = [];
-  quarters.forEach((quarter) => {
-    quarter.taxonomyPhaseId = null;
-  });
-  quarters.forEach((quarter, index) => {
-    const profile = quarterComparableTaxonomyProfile(quarter);
-    const isReliableQuarter =
-      quarter?.hasRevenueValue &&
-      !quarter?.wasReportedOnlyRaw &&
-      !quarter?.insufficientSegments &&
-      profile.rows.length >= 2;
-    if (!isReliableQuarter) return;
-    const currentPhase = phases[phases.length - 1] || null;
-    if (!currentPhase) {
-      phases.push({
-        id: phases.length,
-        indexes: [index],
-        anchorIndex: index,
-      });
-      quarter.taxonomyPhaseId = phases[phases.length - 1].id;
-      return;
-    }
-    const anchorQuarter = quarters[currentPhase.anchorIndex];
-    if (shouldStartNewBarTaxonomyPhase(company, anchorQuarter, quarter)) {
-      phases.push({
-        id: phases.length,
-        indexes: [index],
-        anchorIndex: index,
-      });
-      quarter.taxonomyPhaseId = phases[phases.length - 1].id;
-      return;
-    }
-    currentPhase.indexes.push(index);
-    quarter.taxonomyPhaseId = currentPhase.id;
-    const currentAnchorQuarter = quarters[currentPhase.anchorIndex];
-    if (phaseAnchorQuarterScore(quarter) >= phaseAnchorQuarterScore(currentAnchorQuarter)) {
-      currentPhase.anchorIndex = index;
-    }
-  });
-
-  for (let index = 0; index < quarters.length; index += 1) {
-    if (quarters[index].taxonomyPhaseId !== null && quarters[index].taxonomyPhaseId !== undefined) continue;
-    const previousPhaseId = index > 0 ? quarters[index - 1]?.taxonomyPhaseId : null;
-    const nextPhaseId = index + 1 < quarters.length ? quarters[index + 1]?.taxonomyPhaseId : null;
-    if (previousPhaseId !== null && previousPhaseId !== undefined && previousPhaseId === nextPhaseId) {
-      quarters[index].taxonomyPhaseId = previousPhaseId;
-    }
-  }
-
-  return phases;
-}
-
-function applyBarTaxonomyPhaseAlignment(company, quarters = [], phases = []) {
-  phases.forEach((phase) => {
-    const anchorQuarter = quarters[phase?.anchorIndex];
-    if (!anchorQuarter) return;
-    phase.indexes.forEach((quarterIndex) => {
-      const quarter = quarters[quarterIndex];
-      if (!quarter?.hasRevenueValue || !Array.isArray(quarter.rawSegmentRows) || !quarter.rawSegmentRows.length) return;
-      const alignment = alignQuarterRowsToAnchorRegime(company, quarter, anchorQuarter);
-      quarter.taxonomyComparableToAnchor = alignment.comparable;
-      quarter.taxonomyComparisonMode = alignment.reason || null;
-      if (!alignment.comparable) return;
-      quarter.rawSegmentRows = alignment.rows.map((item) => ({ ...item }));
-      const reconciled = reconcileBarSegmentRowsToRevenue(company, quarter.rawSegmentRows, quarter.totalRevenueBn, {
-        minCoverageForResidualAddition: quarter.bridgeStyle ? 0.36 : 0.62,
-      });
-      quarter.segmentRows = reconciled.rows;
-      quarter.segmentMap = Object.fromEntries(quarter.segmentRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-      quarter.rawCoverageRatio = reconciled.coverageRatio;
-      quarter.insufficientSegments = !!reconciled.insufficientCoverage;
-      if (alignment.reason && alignment.reason !== "anchor-quarter") {
-        quarter.reconciliationMode =
-          quarter.reconciliationMode === "none"
-            ? alignment.reason
-            : String(quarter.reconciliationMode || "").includes(alignment.reason)
-              ? quarter.reconciliationMode
-              : `${quarter.reconciliationMode}+${alignment.reason}`;
-      } else {
-        quarter.reconciliationMode = reconciled.reconciliationMode;
-      }
-    });
-  });
-}
-
-function alignQuarterRowsToAnchorRegime(company, quarter, anchorQuarter) {
-  if (!quarter || !anchorQuarter) return { comparable: false, rows: [] };
-  if (quarter === anchorQuarter) {
-    return { comparable: true, rows: quarter.rawSegmentRows || [], reason: "anchor-quarter" };
-  }
-  const anchorStyle = String(anchorQuarter?.bridgeStyle || "").trim().toLowerCase();
-  const quarterStyle = String(quarter?.bridgeStyle || "").trim().toLowerCase();
-  if (anchorStyle && quarterStyle && anchorStyle !== quarterStyle) {
-    return { comparable: false, rows: [], reason: "style-mismatch" };
-  }
-
-  const anchorProfile = quarterComparableTaxonomyProfile(anchorQuarter);
-  const quarterProfile = quarterComparableTaxonomyProfile(quarter);
-  if (anchorProfile.rows.length < 2 || quarterProfile.rows.length < 1) {
-    return { comparable: false, rows: [], reason: "insufficient-profile" };
-  }
-
-  let alignedRows = [...(quarter.rawSegmentRows || [])].map((item) => ({ ...item }));
-  let alignedProfile = quarterProfile;
-  let bundledReplacement = false;
-
-  const recomputeProfile = () => {
-    const nextQuarter = { rawSegmentRows: alignedRows };
-    alignedProfile = quarterComparableTaxonomyProfile(nextQuarter);
-  };
-
-  const commonKeys = anchorProfile.keys.filter((key) => alignedProfile.map.has(key));
-  let missingKeys = anchorProfile.keys.filter((key) => !alignedProfile.map.has(key));
-  let extraKeys = alignedProfile.keys.filter((key) => !anchorProfile.map.has(key));
-
-  if (missingKeys.length === 1 && extraKeys.length >= 1 && extraKeys.length <= 3 && commonKeys.length >= 2) {
-    const missingAnchorRow = anchorProfile.map.get(missingKeys[0]);
-    const extraRows = alignedRows.filter((item) => extraKeys.includes(item.key));
-    const extraValue = extraRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-    const anchorMissingShare = safeNumber(missingAnchorRow?.valueBn) / Math.max(safeNumber(anchorQuarter?.totalRevenueBn), 0.001);
-    const quarterExtraShare = extraValue / Math.max(safeNumber(quarter?.totalRevenueBn), 0.001);
-    const comparableBundleShare =
-      (anchorMissingShare > 0.1 && quarterExtraShare > 0.1 && quarterExtraShare / Math.max(anchorMissingShare, 0.001) >= 0.55 && quarterExtraShare / Math.max(anchorMissingShare, 0.001) <= 1.8) ||
-      Math.abs(anchorMissingShare - quarterExtraShare) <= 0.18;
-    if (comparableBundleShare) {
-      const canonicalMeta = canonicalBarSegmentMeta(company?.id, missingAnchorRow?.key, missingAnchorRow?.name || "Segment", missingAnchorRow?.nameZh || "");
-      alignedRows = alignedRows.filter((item) => !extraKeys.includes(item.key));
-      alignedRows.push({
-        key: missingAnchorRow.key,
-        name: canonicalMeta.name || missingAnchorRow.name || "Segment",
-        nameZh: canonicalMeta.nameZh || missingAnchorRow.nameZh || translateBusinessLabelToZh(missingAnchorRow.name || "Segment"),
-        valueBn: Number(extraValue.toFixed(3)),
-      });
-      bundledReplacement = true;
-      recomputeProfile();
-      missingKeys = anchorProfile.keys.filter((key) => !alignedProfile.map.has(key));
-      extraKeys = alignedProfile.keys.filter((key) => !anchorProfile.map.has(key));
-    }
-  }
-
-  const recomputedCommonKeys = anchorProfile.keys.filter((key) => alignedProfile.map.has(key));
-  const unionSize = new Set([...anchorProfile.keys, ...alignedProfile.keys]).size || 1;
-  const jaccard = recomputedCommonKeys.length / unionSize;
-  const missingAnchorShare = missingKeys.reduce((sum, key) => sum + safeNumber(anchorProfile.map.get(key)?.valueBn), 0) / Math.max(safeNumber(anchorQuarter?.totalRevenueBn), 0.001);
-  const extraQuarterShare = extraKeys.reduce((sum, key) => sum + safeNumber(alignedProfile.map.get(key)?.valueBn), 0) / Math.max(safeNumber(quarter?.totalRevenueBn), 0.001);
-  const commonAnchorShare =
-    recomputedCommonKeys.reduce((sum, key) => sum + safeNumber(anchorProfile.map.get(key)?.valueBn), 0) / Math.max(safeNumber(anchorQuarter?.totalRevenueBn), 0.001);
-  const commonQuarterShare =
-    recomputedCommonKeys.reduce((sum, key) => sum + safeNumber(alignedProfile.map.get(key)?.valueBn), 0) / Math.max(safeNumber(quarter?.totalRevenueBn), 0.001);
-  const styleComparable = !!anchorStyle && anchorStyle === quarterStyle && recomputedCommonKeys.length >= 2 && commonAnchorShare >= 0.45;
-  const schemaComparable =
-    recomputedCommonKeys.length >= 2 &&
-    (jaccard >= 0.58 || (commonAnchorShare >= 0.55 && commonQuarterShare >= 0.55 && missingAnchorShare <= 0.26 && extraQuarterShare <= 0.26));
-  if (!styleComparable && !schemaComparable) {
-    return { comparable: false, rows: [], reason: "schema-mismatch" };
-  }
-
-  if (extraKeys.length) {
-    const optionalExtraKeys = new Set(
-      extraKeys.filter((key) => {
-        const row = alignedProfile.map.get(key);
-        const share = safeNumber(row?.valueBn) / Math.max(safeNumber(quarter?.totalRevenueBn), 0.001);
-        return isBarTaxonomyOptionalRow(row) || share <= 0.08;
-      })
-    );
-    if (optionalExtraKeys.size) {
-      alignedRows = alignedRows.filter((item) => !optionalExtraKeys.has(item.key));
-    }
-  }
-
-  return {
-    comparable: true,
-    rows: alignedRows
-      .filter((item) => safeNumber(item?.valueBn) > 0.02)
-      .map((item) => ({ ...item, valueBn: Number(safeNumber(item.valueBn).toFixed(3)) }))
-      .sort((left, right) => safeNumber(right?.valueBn) - safeNumber(left?.valueBn)),
-    reason: bundledReplacement ? "schema-bundled" : "schema-compatible",
-  };
-}
-
-// Microsoft FY27 Segments and Investor Metrics, September 2, 2026,
-// slide 15: quarterly segment revenue as restated, in billions of USD.
 const BAR_RECAST_HISTORIES = {
   microsoft: {
     sourceUrl: "https://www.sec.gov/Archives/edgar/data/789019/000119312526380280/d291965dex991.htm",
@@ -5019,14 +4507,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
     [...new Set([...financialQuarterKeys, ...structureQuarterKeys])]
       .filter((quarterKey) => /^\d{4}Q[1-4]$/.test(quarterKey))
       .sort((left, right) => quarterSortValue(left) - quarterSortValue(right));
-  const policyFilteredQuarterKeys = filterQuarterKeysByClassificationPolicy(company, candidateQuarterKeys);
-  const usesExpandedQuarterWindow = shouldExpandClassifiedBarQuarterWindow(
-    company,
-    candidateQuarterKeys,
-    policyFilteredQuarterKeys,
-    maxQuarters
-  );
-  const quarterKeys = usesExpandedQuarterWindow ? candidateQuarterKeys : policyFilteredQuarterKeys;
+  const quarterKeys = filterQuarterKeysByClassificationPolicy(company, candidateQuarterKeys);
   if (!quarterKeys.length) return null;
   const allValidQuarterKeys = quarterKeys.filter((quarterKey) => {
     const entry = company?.financials?.[quarterKey];
@@ -5050,13 +4531,12 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
   if (!resolvedAnchorQuarterKey) return null;
   const anchorSort = quarterSortValue(resolvedAnchorQuarterKey);
   const anchorBoundKeys = allValidQuarterKeys.filter((quarterKey) => quarterSortValue(quarterKey) <= anchorSort);
-  const selectedQuarterKeys = (anchorBoundKeys.length ? anchorBoundKeys : allValidQuarterKeys).slice(-windowSize);
+  const selectedQuarterKeys = anchorBoundKeys.slice(-windowSize);
   if (!selectedQuarterKeys.length) return null;
   const displayPeriodTypes = Array.isArray(company?.classificationPolicy?.displayPeriodTypes)
     ? company.classificationPolicy.displayPeriodTypes.map((item) => String(item || "").trim().toLowerCase()).filter(Boolean)
     : [];
   const usesNonQuarterDisplayWindow =
-    !usesExpandedQuarterWindow &&
     !!company?.classificationPolicy?.displayOfficiallyClassifiedPeriodsOnly &&
     displayPeriodTypes.some((item) => item === "half-year" || item === "annual");
   const requestedWindowCount =
@@ -5066,7 +4546,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
   const includeAllQuarters = options?.includeAllQuarters === true;
   const historyQuarterKeys = allValidQuarterKeys;
 
-  let quarters = historyQuarterKeys.map((quarterKey) => {
+  const quarters = historyQuarterKeys.map((quarterKey) => {
     const entry = company.financials?.[quarterKey] || null;
     const structurePayload = structureQuarterMap?.[quarterKey] || null;
     const sourceSelection = selectQuarterBarSource(company, entry, structurePayload);
@@ -5101,9 +4581,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
           insufficientCoverage: false,
           reconciliationMode: "official-gross-components",
         }
-      : reconcileBarSegmentRowsToRevenue(company, scaledSegments, resolvedRevenueBn, {
-          minCoverageForResidualAddition: methodTag ? 0.36 : 0.62,
-        });
+      : reconcileBarSegmentRowsToRevenue(scaledSegments, resolvedRevenueBn);
     const segmentRows = reconciled.rows;
     const segmentMap = Object.fromEntries(segmentRows.map((item) => [item.key, safeNumber(item.valueBn)]));
     return {
@@ -5130,8 +4608,9 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
       isSmoothedSegments: false,
       isMissingQuarterData: false,
       bridgeStyle: methodTag || null,
-      allowsSyntheticHarmonization: !!methodTag,
-      rawSegmentRows: scaledSegments.map((item) => ({ ...item })),
+      hasDerivedComponents: (entry?.officialRevenueSegments || []).some(row => row.valueMethod === "consolidated-less-disclosed-components"),
+      sourceSegmentRows: rawSegments,
+      rawSegmentRows: scaledSegments,
       rawSegmentSource: sourceSelection.source,
       rawSegmentSourceScore: sourceSelection.score,
     };
@@ -5139,13 +4618,12 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
 
   applyIncrementalHalfYearBarPeriods(company, quarters);
 
+  const visibleKeys = new Set(includeAllQuarters ? anchorBoundKeys : selectedQuarterKeys);
+  let visibleQuarters = quarters.filter(quarter => visibleKeys.has(quarter.quarterKey));
+  let preferredOrder = [];
   if (String(company?.id || "").toLowerCase() === "alibaba") {
-    const visibleQuarterKeySet = new Set(includeAllQuarters ? allValidQuarterKeys : selectedQuarterKeys);
-    let visibleQuarters = quarters.filter((quarter) => visibleQuarterKeySet.has(quarter.quarterKey));
-    if (!visibleQuarters.length) return null;
-    const anchorQuarterKey = selectedQuarterKeys[selectedQuarterKeys.length - 1] || null;
-    const anchorQuarter = quarters.find((quarter) => quarter.quarterKey === anchorQuarterKey) || visibleQuarters[visibleQuarters.length - 1];
-    const usesFy27Taxonomy = usesAlibabaFy27BarTaxonomy(anchorQuarter?.segmentRows || []);
+    const usesFy27Taxonomy = usesAlibabaFy27BarTaxonomy(visibleQuarters.at(-1)?.segmentRows || []);
+    preferredOrder = (usesFy27Taxonomy ? ALIBABA_BAR_FY27_SEGMENTS : ALIBABA_BAR_COMPARABLE_SEGMENTS).map(row => row.key);
     if (usesFy27Taxonomy) {
       const fy27HistoryKeys = {
         alibabaecommercegroup: ["alibabaecommercegroup", "alibabachinaecommercegroup", "alidcg"],
@@ -5161,7 +4639,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
               .map((key) => rowMap.get(key))
               .filter(Boolean);
             const valueBn = matchedRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-            if (!(valueBn > 0.02)) return null;
+            if (!(valueBn > 0)) return null;
             return {
               key: segment.key,
               name: segment.name,
@@ -5173,6 +4651,9 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
             };
           })
           .filter(Boolean);
+        // Keep any new or unclassified fields outside the explicit rollup.
+        const mapped = new Set(Object.values(fy27HistoryKeys).flat());
+        segmentRows.push(...quarter.segmentRows.filter(row => !mapped.has(row.key)));
         return {
           ...quarter,
           segmentRows,
@@ -5180,904 +4661,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
         };
       });
     }
-    if (!visibleQuarters.length) return null;
-    const totals = new Map();
-    const nameRegistry = new Map();
-    const aggregationQuarters = usesFy27Taxonomy ? visibleQuarters : quarters;
-    aggregationQuarters.forEach((quarter) => {
-      quarter.segmentRows.forEach((item) => {
-        if (!item?.key) return;
-        if (item.key === "otherrevenue") return;
-        totals.set(item.key, (totals.get(item.key) || 0) + safeNumber(item.valueBn));
-        if (!nameRegistry.has(item.key)) {
-          const canonicalMeta = canonicalBarSegmentMeta(company?.id, item.key, item.name || "Segment", item.nameZh || "");
-          nameRegistry.set(item.key, {
-            name: canonicalMeta.name || item.name || "Segment",
-            nameZh: canonicalMeta.nameZh || item.nameZh || translateBusinessLabelToZh(item.name || "Segment"),
-          });
-        }
-      });
-    });
-    const comparableOrder = (usesFy27Taxonomy ? ALIBABA_BAR_FY27_SEGMENTS : ALIBABA_BAR_COMPARABLE_SEGMENTS).map((item) => item.key);
-    const sortedSegmentKeys = comparableOrder.filter((key) => totals.has(key));
-    const colorBySegment = stableBarColorMap(company?.id, sortedSegmentKeys);
-    const segmentStats = sortedSegmentKeys.map((segmentKey) => ({
-      key: segmentKey,
-      totalValueBn: Number(safeNumber(totals.get(segmentKey)).toFixed(3)),
-      name: nameRegistry.get(segmentKey)?.name || "Segment",
-      nameZh: nameRegistry.get(segmentKey)?.nameZh || translateBusinessLabelToZh(nameRegistry.get(segmentKey)?.name || "Segment"),
-      color: colorBySegment[segmentKey],
-    }));
-    const displayCurrencySet = [...new Set(visibleQuarters.map((item) => item.displayCurrency).filter(Boolean))];
-    const sourceCurrencySet = [...new Set(visibleQuarters.map((item) => item.sourceCurrency).filter(Boolean))];
-    return {
-      quarters: visibleQuarters,
-      segmentStats,
-      colorBySegment,
-      stackOrder: segmentStats.slice().sort((left, right) => left.totalValueBn - right.totalValueBn).map((item) => item.key),
-      maxRevenueBn: Math.max(...visibleQuarters.map((item) => safeNumber(item.totalRevenueBn)), 1),
-      anchorQuarterKey,
-      requestedQuarterCount: requestedWindowCount,
-      availableQuarterCount: visibleQuarters.length,
-      missingQuarterCount: 0,
-      imputedQuarterCount: 0,
-      smoothedQuarterCount: 0,
-      reportedSegmentQuarterCount: visibleQuarters.length,
-      displayCurrency: displayCurrencySet.length === 1 ? displayCurrencySet[0] : "MIXED",
-      sourceCurrencies: sourceCurrencySet,
-      convertedQuarterCount: visibleQuarters.filter((item) => Math.abs(safeNumber(item.displayScaleFactor, 1) - 1) > 0.000001).length,
-      taxonomyBreaks: buildBarTaxonomyBreaks(company, visibleQuarters),
-      windowUnitLabel,
-      windowUnitLabelZh,
-    };
   }
-
-  if (String(company?.id || "").toLowerCase() === "visa") {
-    const visibleQuarterKeySet = new Set(includeAllQuarters ? allValidQuarterKeys : selectedQuarterKeys);
-    const visibleQuarters = quarters.filter((quarter) => visibleQuarterKeySet.has(quarter.quarterKey));
-    if (!visibleQuarters.length) return null;
-    const totals = new Map();
-    const nameRegistry = new Map();
-    quarters.forEach((quarter) => {
-      quarter.segmentRows.forEach((item) => {
-        if (!item?.key) return;
-        totals.set(item.key, (totals.get(item.key) || 0) + safeNumber(item.valueBn));
-        if (!nameRegistry.has(item.key)) {
-          const canonicalMeta = canonicalBarSegmentMeta(company?.id, item.key, item.name || "Segment", item.nameZh || "");
-          nameRegistry.set(item.key, {
-            name: canonicalMeta.name || item.name || "Segment",
-            nameZh: canonicalMeta.nameZh || item.nameZh || translateBusinessLabelToZh(item.name || "Segment"),
-          });
-        }
-      });
-    });
-    const sortedSegmentKeys = [...totals.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .map(([key]) => key);
-    const colorBySegment = stableBarColorMap(company?.id, sortedSegmentKeys);
-    const segmentStats = sortedSegmentKeys.map((segmentKey) => ({
-      key: segmentKey,
-      totalValueBn: Number(safeNumber(totals.get(segmentKey)).toFixed(3)),
-      name: nameRegistry.get(segmentKey)?.name || "Segment",
-      nameZh: nameRegistry.get(segmentKey)?.nameZh || translateBusinessLabelToZh(nameRegistry.get(segmentKey)?.name || "Segment"),
-      color: colorBySegment[segmentKey],
-    }));
-    const displayCurrencySet = [...new Set(visibleQuarters.map((item) => item.displayCurrency).filter(Boolean))];
-    const sourceCurrencySet = [...new Set(visibleQuarters.map((item) => item.sourceCurrency).filter(Boolean))];
-    return {
-      quarters: visibleQuarters,
-      segmentStats,
-      colorBySegment,
-      stackOrder: segmentStats.slice().sort((left, right) => left.totalValueBn - right.totalValueBn).map((item) => item.key),
-      maxRevenueBn: Math.max(...visibleQuarters.map((item) => safeNumber(item.totalRevenueBn)), 1),
-      anchorQuarterKey: selectedQuarterKeys[selectedQuarterKeys.length - 1] || null,
-      requestedQuarterCount: requestedWindowCount,
-      availableQuarterCount: visibleQuarters.length,
-      missingQuarterCount: 0,
-      imputedQuarterCount: 0,
-      smoothedQuarterCount: 0,
-      reportedSegmentQuarterCount: visibleQuarters.length,
-      displayCurrency: displayCurrencySet.length === 1 ? displayCurrencySet[0] : "MIXED",
-      sourceCurrencies: sourceCurrencySet,
-      convertedQuarterCount: visibleQuarters.filter((item) => Math.abs(safeNumber(item.displayScaleFactor, 1) - 1) > 0.000001).length,
-      taxonomyBreaks: buildBarTaxonomyBreaks(company, visibleQuarters),
-      windowUnitLabel,
-      windowUnitLabelZh,
-    };
-  }
-
-  const taxonomyPhases = buildBarTaxonomyPhases(company, quarters);
-  applyBarTaxonomyPhaseAlignment(company, quarters, taxonomyPhases);
-
-  const multiSegmentQuarterCount = quarters.filter((quarter) => quarter.segmentRows.length >= 2).length;
-  if (multiSegmentQuarterCount > 0) {
-    quarters.forEach((quarter) => {
-      const looksLikeSingleSegmentGap =
-        quarter.segmentRows.length === 1 &&
-        quarter.hasRevenueValue &&
-        quarter.hasRawSegments &&
-        !quarter.wasReportedOnlyRaw;
-      if (!looksLikeSingleSegmentGap) return;
-      quarter.insufficientSegments = true;
-      if (quarter.reconciliationMode === "none") {
-        quarter.reconciliationMode = "single-segment-gap";
-      }
-    });
-  }
-  const rowShareMap = (rows = []) => {
-    const total = rows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-    if (!(total > 0.02)) return {};
-    return Object.fromEntries(rows.map((item) => [item.key, safeNumber(item.valueBn) / total]));
-  };
-  const normalizeShareMap = (shareMap = {}) => {
-    const rows = Object.entries(shareMap).filter(([, value]) => safeNumber(value) > 0);
-    const total = rows.reduce((sum, [, value]) => sum + safeNumber(value), 0);
-    if (!(total > 0.000001)) return {};
-    return Object.fromEntries(rows.map(([key, value]) => [key, safeNumber(value) / total]));
-  };
-  const synthesizeRowsFromShares = (quarter, templateRows = [], shareMap = {}) => {
-    const normalizedShareMap = normalizeShareMap(shareMap);
-    const totalRevenueBn = safeNumber(quarter?.totalRevenueBn, 0);
-    if (!(totalRevenueBn > 0.02)) return [];
-    const templateMeta = new Map((templateRows || []).map((row) => [row.key, row]));
-    const keys = Object.keys(normalizedShareMap);
-    if (!keys.length) return [];
-    const syntheticRows = keys.map((key) => {
-      const template = templateMeta.get(key);
-      const canonicalMeta = canonicalBarSegmentMeta(company?.id, key, template?.name || "Segment", template?.nameZh || "");
-      return {
-        key,
-        name: canonicalMeta.name || template?.name || "Segment",
-        nameZh: canonicalMeta.nameZh || template?.nameZh || translateBusinessLabelToZh(template?.name || "Segment"),
-        valueBn: Number((totalRevenueBn * safeNumber(normalizedShareMap[key])).toFixed(3)),
-      };
-    });
-    const syntheticTotal = syntheticRows.reduce((sum, item) => sum + safeNumber(item.valueBn), 0);
-    const residual = Number((totalRevenueBn - syntheticTotal).toFixed(3));
-    if (Math.abs(residual) > 0.004 && syntheticRows.length) {
-      syntheticRows[0].valueBn = Number((safeNumber(syntheticRows[0].valueBn) + residual).toFixed(3));
-    }
-    return syntheticRows.sort((left, right) => safeNumber(right.valueBn) - safeNumber(left.valueBn));
-  };
-  const stableQuarterKeys = (quarter) =>
-    [...new Set((quarter?.segmentRows || []).map((item) => item.key).filter((key) => key && key !== "otherrevenue" && key !== "reportedrevenue"))].sort();
-  const rebuildQuarterRows = (quarter, nextRows = []) => {
-    const sortedRows = [...(nextRows || [])]
-      .filter((item) => safeNumber(item?.valueBn) > 0.02)
-      .map((item) => ({
-        ...item,
-        valueBn: Number(safeNumber(item.valueBn).toFixed(3)),
-      }))
-      .sort((left, right) => safeNumber(right.valueBn) - safeNumber(left.valueBn));
-    quarter.segmentRows = sortedRows;
-    quarter.segmentMap = Object.fromEntries(sortedRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-  };
-  const appendReconciliationMode = (quarter, mode) => {
-    if (!quarter || !mode) return;
-    if (quarter.reconciliationMode === "none") {
-      quarter.reconciliationMode = mode;
-      return;
-    }
-    if (String(quarter.reconciliationMode || "").includes(mode)) return;
-    quarter.reconciliationMode = `${quarter.reconciliationMode}+${mode}`;
-  };
-  if (String(company?.id || "").toLowerCase() === "alphabet") {
-    quarters.forEach((quarter) => {
-      const quarterKeys = stableQuarterKeys(quarter);
-      const hasLegacyGoogleSchema = quarterKeys.includes("googleservices") && !quarterKeys.includes("adrevenue");
-      if (!hasLegacyGoogleSchema || safeNumber(quarter.rawCoverageRatio, 1) >= 0.78) return;
-      quarter.insufficientSegments = true;
-      quarter.reconciliationMode =
-        quarter.reconciliationMode === "none" ? "legacy-schema-partial" : `${quarter.reconciliationMode}+legacy-schema-partial`;
-    });
-  }
-  const quarterHasLegacyNvidiaSchema = (quarter) => {
-    if (String(company?.id || "").toLowerCase() !== "nvidia") return false;
-    const quarterKeys = stableQuarterKeys(quarter);
-    return quarterKeys.length === 2 && quarterKeys.includes("gpu") && quarterKeys.includes("tegraprocessor");
-  };
-  if (String(company?.id || "").toLowerCase() === "nvidia") {
-    quarters.forEach((quarter) => {
-      if (!quarterHasLegacyNvidiaSchema(quarter)) return;
-      quarter.insufficientSegments = true;
-      quarter.reconciliationMode =
-        quarter.reconciliationMode === "none" ? "legacy-coarse-taxonomy" : `${quarter.reconciliationMode}+legacy-coarse-taxonomy`;
-    });
-  }
-  const conceptualRevenueComponentHints = [
-    "sales and other operating revenue",
-    "income from equity affiliates",
-    "other revenue interest",
-    "fees and commissions",
-    "service charges",
-    "noninterest income",
-    "interest income expense net",
-  ];
-  const isConceptualRevenueComponentRow = (row) => {
-    const normalized = normalizeSegmentLabel(row?.name || row?.key || "");
-    if (!normalized) return false;
-    return conceptualRevenueComponentHints.some((hint) => normalized.includes(hint));
-  };
-  const quarterHasConceptualTaxonomy = (quarter) => {
-    const substantiveRows = (quarter?.rawSegmentRows || []).filter((item) => {
-      if (!item?.key || item.key === "reportedrevenue" || safeNumber(item?.valueBn) <= 0.02) return false;
-      return !isBarTaxonomyOptionalRow(item);
-    });
-    return substantiveRows.length >= 2 && substantiveRows.every((item) => isConceptualRevenueComponentRow(item));
-  };
-  const reliableTemplateIndexes = [];
-  const reliableTemplateIndexesBySchema = new Map();
-  const reliableTemplateIndexesByPhase = new Map();
-  quarters.forEach((quarter, index) => {
-    const reliableRawSegments =
-      quarter.hasRawSegments &&
-      !quarter.wasReportedOnlyRaw &&
-      !quarter.insufficientSegments &&
-      !quarterHasConceptualTaxonomy(quarter) &&
-      (multiSegmentQuarterCount === 0 || quarter.segmentRows.length >= 2) &&
-      (quarter.allowsSyntheticHarmonization ||
-        (quarter.rawSegmentSource !== "fallback-reported" &&
-          safeNumber(quarter.rawCoverageRatio, 0) >= 0.78 &&
-          safeNumber(quarter.rawCoverageRatio, 0) <= 1.22));
-    if (!(quarter.segmentRows.length && reliableRawSegments)) return;
-    reliableTemplateIndexes.push(index);
-    if (!reliableTemplateIndexesBySchema.has(quarter.segmentSchemaTag)) {
-      reliableTemplateIndexesBySchema.set(quarter.segmentSchemaTag, []);
-    }
-    reliableTemplateIndexesBySchema.get(quarter.segmentSchemaTag).push(index);
-    if (quarter.taxonomyPhaseId !== null && quarter.taxonomyPhaseId !== undefined) {
-      if (!reliableTemplateIndexesByPhase.has(quarter.taxonomyPhaseId)) {
-        reliableTemplateIndexesByPhase.set(quarter.taxonomyPhaseId, []);
-      }
-      reliableTemplateIndexesByPhase.get(quarter.taxonomyPhaseId).push(index);
-    }
-  });
-  const dominantReliablePhaseEntry = [...reliableTemplateIndexesByPhase.entries()]
-    .sort((left, right) => right[1].length - left[1].length)[0] || null;
-  const dominantReliablePhaseId = dominantReliablePhaseEntry?.[0] ?? null;
-  const dominantReliablePhaseIndexes = dominantReliablePhaseEntry?.[1] || [];
-  const pickNearestIndex = (indexes = [], currentIndex) => {
-    if (!indexes.length) return null;
-    let nearest = indexes[0];
-    let nearestDistance = Math.abs(currentIndex - nearest);
-    indexes.forEach((candidateIndex) => {
-      const distance = Math.abs(currentIndex - candidateIndex);
-      if (distance < nearestDistance) {
-        nearest = candidateIndex;
-        nearestDistance = distance;
-        return;
-      }
-      if (distance === nearestDistance && candidateIndex < currentIndex && nearest > currentIndex) {
-        nearest = candidateIndex;
-      }
-    });
-    return nearest;
-  };
-  const pickTemplateIndex = (quarter, index) => {
-    const sameSchemaCandidates = reliableTemplateIndexesBySchema.get(quarter.segmentSchemaTag) || [];
-    const sameSchemaNearest = pickNearestIndex(sameSchemaCandidates, index);
-    if (sameSchemaNearest !== null && sameSchemaNearest !== undefined) return sameSchemaNearest;
-    const samePhaseCandidates =
-      quarter.taxonomyPhaseId !== null && quarter.taxonomyPhaseId !== undefined
-        ? reliableTemplateIndexesByPhase.get(quarter.taxonomyPhaseId) || []
-        : [];
-    const samePhaseNearest = pickNearestIndex(samePhaseCandidates, index);
-    if (samePhaseNearest !== null && samePhaseNearest !== undefined) return samePhaseNearest;
-    const sameFamilyCandidates = reliableTemplateIndexes.filter(
-      (candidateIndex) =>
-        quarters[candidateIndex]?.segmentSchemaFamily === quarter.segmentSchemaFamily &&
-        (quarter.taxonomyPhaseId === null ||
-          quarter.taxonomyPhaseId === undefined ||
-          quarters[candidateIndex]?.taxonomyPhaseId === quarter.taxonomyPhaseId)
-    );
-    const sameFamilyNearest = pickNearestIndex(sameFamilyCandidates, index);
-    if (sameFamilyNearest !== null && sameFamilyNearest !== undefined) return sameFamilyNearest;
-    const futureCandidates = reliableTemplateIndexes.filter((candidateIndex) => candidateIndex > index);
-    if (String(quarter?.reconciliationMode || "").includes("legacy-schema-partial") && futureCandidates.length) {
-      return futureCandidates[0];
-    }
-    const pastCandidates = reliableTemplateIndexes.filter((candidateIndex) => candidateIndex < index);
-    if (pastCandidates.length) return pastCandidates[pastCandidates.length - 1];
-    if (futureCandidates.length) return futureCandidates[0];
-    return null;
-  };
-  const averagedShareMapForIndexes = (indexes = []) => {
-    const normalizedIndexes = indexes.filter((value) => Number.isInteger(value) && quarters[value]?.segmentRows?.length >= 2);
-    if (!normalizedIndexes.length) return {};
-    const aggregate = {};
-    normalizedIndexes.forEach((quarterIndex) => {
-      const shareMap = rowShareMap(quarters[quarterIndex].segmentRows);
-      Object.entries(shareMap).forEach(([key, value]) => {
-        aggregate[key] = (aggregate[key] || 0) + safeNumber(value);
-      });
-    });
-    return normalizeShareMap(
-      Object.fromEntries(Object.entries(aggregate).map(([key, value]) => [key, safeNumber(value) / normalizedIndexes.length]))
-    );
-  };
-  const quarterNeedsAutoTemplateFill = (quarter) =>
-    quarter.hasRevenueValue &&
-    (quarter.segmentRows.length < 2 || quarter.wasReportedOnlyRaw || quarter.insufficientSegments || quarterHasConceptualTaxonomy(quarter));
-  const quarterHasOnlyCoarseTaxonomy = (quarter) => {
-    const substantiveRows = (quarter?.rawSegmentRows || []).filter((item) => {
-      if (!item?.key || item.key === "reportedrevenue" || safeNumber(item?.valueBn) <= 0.02) return false;
-      return !isBarTaxonomyOptionalRow(item);
-    });
-    return (
-      !quarter?.hasRawSegments ||
-      quarter?.wasReportedOnlyRaw ||
-      substantiveRows.length <= 1 ||
-      quarterHasConceptualTaxonomy(quarter) ||
-      quarterHasLegacyNvidiaSchema(quarter)
-    );
-  };
-  const quarterAllowsAggressiveNeighborRebalance = (quarter) => {
-    const rawCoverage = safeNumber(quarter?.rawCoverageRatio, null);
-    const totalRevenueBn = Math.max(safeNumber(quarter?.totalRevenueBn), 0.001);
-    const residualShare = safeNumber(quarter?.segmentMap?.otherrevenue, 0) / totalRevenueBn;
-    const rawSource = String(quarter?.rawSegmentSource || "");
-    const hasTrustedReportedSegments =
-      quarter?.hasRawSegments &&
-      !quarter?.wasReportedOnlyRaw &&
-      !quarter?.insufficientSegments &&
-      !quarter?.isBackfilledSegments &&
-      !quarter?.isImputedSegments &&
-      rawSource !== "fallback-reported" &&
-      rawSource !== "none" &&
-      !quarterHasConceptualTaxonomy(quarter) &&
-      (rawCoverage === null || (rawCoverage >= 0.94 && rawCoverage <= 1.12)) &&
-      residualShare <= 0.05;
-    return !hasTrustedReportedSegments;
-  };
-  const canUseExtendedTemplateFill = (quarter, templateIndex) => {
-    if (quarter.allowsSyntheticHarmonization) return true;
-    if (!Number.isInteger(templateIndex)) return false;
-    if (dominantReliablePhaseId === null || dominantReliablePhaseId === undefined) return false;
-    if ((quarters[templateIndex]?.taxonomyPhaseId ?? null) !== dominantReliablePhaseId) return false;
-    if (dominantReliablePhaseIndexes.length < 6) return false;
-    if (quarterHasOnlyCoarseTaxonomy(quarter)) return true;
-    return String(quarter?.reconciliationMode || "").includes("legacy-schema-partial");
-  };
-  const phaseEdgeTemplateSharePayload = (quarter, templateIndex) => {
-    if (!Number.isInteger(templateIndex)) return null;
-    const templateQuarter = quarters[templateIndex];
-    if (!templateQuarter?.segmentRows?.length) return null;
-    const templatePhaseIndexes =
-      templateQuarter.taxonomyPhaseId !== null && templateQuarter.taxonomyPhaseId !== undefined
-        ? reliableTemplateIndexesByPhase.get(templateQuarter.taxonomyPhaseId) || [templateIndex]
-        : [templateIndex];
-    const isBeforePhase = templatePhaseIndexes.length && quarterSortValue(quarter.quarterKey) < quarterSortValue(quarters[templatePhaseIndexes[0]].quarterKey);
-    const isAfterPhase =
-      templatePhaseIndexes.length &&
-      quarterSortValue(quarter.quarterKey) > quarterSortValue(quarters[templatePhaseIndexes[templatePhaseIndexes.length - 1]].quarterKey);
-    if (!isBeforePhase && !isAfterPhase) return null;
-    const sampleIndexes = isBeforePhase ? templatePhaseIndexes.slice(0, 3) : templatePhaseIndexes.slice(-3);
-    const shareMap = averagedShareMapForIndexes(sampleIndexes);
-    if (!Object.keys(shareMap).length) return null;
-    const referenceQuarter = quarters[sampleIndexes[0]] || templateQuarter;
-    return {
-      templateRows: referenceQuarter.segmentRows || templateQuarter.segmentRows || [],
-      shareMap,
-    };
-  };
-
-  for (let index = 1; index < quarters.length - 1; index += 1) {
-    const quarter = quarters[index];
-    const previousQuarter = quarters[index - 1];
-    const nextQuarter = quarters[index + 1];
-    if (!quarter?.hasRevenueValue) continue;
-    if (!quarter?.allowsSyntheticHarmonization || !previousQuarter?.allowsSyntheticHarmonization || !nextQuarter?.allowsSyntheticHarmonization) continue;
-    const previousKeys = stableQuarterKeys(previousQuarter);
-    const nextKeys = stableQuarterKeys(nextQuarter);
-    if (!previousKeys.length || previousKeys.join("|") !== nextKeys.join("|")) continue;
-    const currentKeys = stableQuarterKeys(quarter);
-    if (!currentKeys.length || currentKeys.some((key) => !previousKeys.includes(key))) continue;
-    const missingKeys = previousKeys.filter((key) => !currentKeys.includes(key));
-    if (!missingKeys.length || missingKeys.length > 2) continue;
-    const rawResidualValue = safeNumber(quarter.segmentMap?.otherrevenue, 0);
-    const currentStableTotal = (quarter.segmentRows || []).reduce((sum, item) => {
-      if (!item?.key || item.key === "otherrevenue" || item.key === "reportedrevenue") return sum;
-      return sum + safeNumber(item.valueBn);
-    }, 0);
-    const availableGapValue = rawResidualValue > 0.02 ? rawResidualValue : Math.max(safeNumber(quarter.totalRevenueBn) - currentStableTotal, 0);
-    if (!(availableGapValue > 0.12)) continue;
-    const previousShares = rowShareMap(previousQuarter.segmentRows);
-    const nextShares = rowShareMap(nextQuarter.segmentRows);
-    const weightByMissingKey = Object.fromEntries(
-      missingKeys.map((key) => [key, Math.max((safeNumber(previousShares[key]) + safeNumber(nextShares[key])) / 2, 0)])
-    );
-    const totalMissingWeight = Object.values(weightByMissingKey).reduce((sum, value) => sum + safeNumber(value), 0);
-    if (!(totalMissingWeight > 0.000001)) continue;
-    const missingRows = missingKeys
-      .map((key) => {
-        const estimatedValueBn = Number((availableGapValue * safeNumber(weightByMissingKey[key]) / totalMissingWeight).toFixed(3));
-        if (!(estimatedValueBn > 0.02)) return null;
-        const templateRow =
-          previousQuarter.segmentRows.find((item) => item.key === key) ||
-          nextQuarter.segmentRows.find((item) => item.key === key) ||
-          null;
-        const canonicalMeta = canonicalBarSegmentMeta(company?.id, key, templateRow?.name || "Segment", templateRow?.nameZh || "");
-        return {
-          key,
-          name: canonicalMeta.name || templateRow?.name || "Segment",
-          nameZh: canonicalMeta.nameZh || templateRow?.nameZh || translateBusinessLabelToZh(templateRow?.name || "Segment"),
-          valueBn: estimatedValueBn,
-        };
-      })
-      .filter(Boolean);
-    const missingValueTotal = missingRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-    if (!(missingValueTotal > 0.02)) continue;
-    const nextRows = (quarter.segmentRows || []).filter((item) => item.key !== "otherrevenue");
-    nextRows.push(...missingRows);
-    const residualAfterFill = Number((availableGapValue - missingValueTotal).toFixed(3));
-    if (residualAfterFill > 0.03) {
-      const residualMeta = canonicalBarSegmentMeta(company?.id, "otherrevenue", "Other revenue", "其他营收");
-      nextRows.push({
-        key: canonicalBarSegmentKey(company?.id, "otherrevenue", "Other revenue"),
-        name: residualMeta.name,
-        nameZh: residualMeta.nameZh,
-        valueBn: residualAfterFill,
-      });
-    }
-    rebuildQuarterRows(quarter, nextRows);
-    quarter.isBackfilledSegments = true;
-    quarter.reconciliationMode =
-      quarter.reconciliationMode === "none" ? "stable-key-gap-filled" : `${quarter.reconciliationMode}+stable-key-gap-filled`;
-  }
-
-  for (let index = 1; index < quarters.length - 1; index += 1) {
-    const quarter = quarters[index];
-    const previousQuarter = quarters[index - 1];
-    const nextQuarter = quarters[index + 1];
-    if (!quarter?.hasRevenueValue) continue;
-    if (!quarter?.allowsSyntheticHarmonization || !previousQuarter?.allowsSyntheticHarmonization || !nextQuarter?.allowsSyntheticHarmonization) continue;
-    if (!(previousQuarter?.segmentRows?.length >= 2 && nextQuarter?.segmentRows?.length >= 2)) continue;
-    const previousKeys = [...new Set(previousQuarter.segmentRows.map((item) => item.key))].sort();
-    const nextKeys = [...new Set(nextQuarter.segmentRows.map((item) => item.key))].sort();
-    if (!previousKeys.length || previousKeys.join("|") !== nextKeys.join("|")) continue;
-    const quarterKeys = [...new Set((quarter.segmentRows || []).map((item) => item.key))].sort();
-    const needsGapFill =
-      !quarter.segmentRows.length ||
-      quarter.segmentRows.length < 2 ||
-      quarter.wasReportedOnlyRaw ||
-      quarter.insufficientSegments ||
-      quarter.reconciliationMode === "coverage-too-low";
-    const isolatedSchema = quarterKeys.join("|") !== previousKeys.join("|");
-    if (!needsGapFill && !isolatedSchema) continue;
-    if (isolatedSchema && quarter.segmentRows.length >= 2) {
-      const shareMap = rowShareMap(quarter.segmentRows);
-      const topShare = Math.max(0, ...Object.values(shareMap).map((value) => safeNumber(value)));
-      const coverage = safeNumber(quarter.rawCoverageRatio, 1);
-      if (topShare < 0.82 && coverage >= 0.7 && coverage <= 1.28) continue;
-    }
-    const previousShares = rowShareMap(previousQuarter.segmentRows);
-    const nextShares = rowShareMap(nextQuarter.segmentRows);
-    const blendedShares = {};
-    previousKeys.forEach((key) => {
-      blendedShares[key] = (safeNumber(previousShares[key]) + safeNumber(nextShares[key])) / 2;
-    });
-    const syntheticRows = synthesizeRowsFromShares(quarter, previousQuarter.segmentRows, blendedShares);
-    if (!syntheticRows.length) continue;
-    quarter.segmentRows = syntheticRows;
-    quarter.segmentMap = Object.fromEntries(syntheticRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-    quarter.segmentSchemaTag = previousQuarter.segmentSchemaTag;
-    quarter.segmentSchemaFamily = previousQuarter.segmentSchemaFamily;
-    quarter.isBackfilledSegments = true;
-    quarter.isSmoothedSegments = true;
-    quarter.reconciliationMode =
-      quarter.reconciliationMode === "none"
-        ? "neighbor-schema-harmonized"
-        : `${quarter.reconciliationMode}+neighbor-schema-harmonized`;
-  }
-
-  if (reliableTemplateIndexes.length) {
-    quarters.forEach((quarter, index) => {
-      if (!quarterNeedsAutoTemplateFill(quarter)) return;
-      let templateIndex = pickTemplateIndex(quarter, index);
-      const shouldPreferDominantPhaseTemplate =
-        !quarter.allowsSyntheticHarmonization &&
-        dominantReliablePhaseIndexes.length >= 6 &&
-        (quarterHasOnlyCoarseTaxonomy(quarter) || String(quarter?.reconciliationMode || "").includes("legacy-schema-partial"));
-      if (shouldPreferDominantPhaseTemplate) {
-        const dominantTemplateIndex = pickNearestIndex(dominantReliablePhaseIndexes, index);
-        if (dominantTemplateIndex !== null && dominantTemplateIndex !== undefined) {
-          templateIndex = dominantTemplateIndex;
-        }
-      }
-      if (templateIndex === null || templateIndex === undefined) return;
-      const extendedTemplateFill = canUseExtendedTemplateFill(quarter, templateIndex);
-      if (!extendedTemplateFill) return;
-      const maxTemplateDistance =
-        !quarter.allowsSyntheticHarmonization || String(quarter.reconciliationMode || "").includes("legacy-schema-partial") ? 16 : 4;
-      if (Math.abs(templateIndex - index) > maxTemplateDistance) return;
-      const edgePayload = phaseEdgeTemplateSharePayload(quarter, templateIndex);
-      const templateRows = edgePayload?.templateRows || quarters[templateIndex].segmentRows || [];
-      const templateShares = edgePayload?.shareMap || rowShareMap(templateRows);
-      const syntheticRows = synthesizeRowsFromShares(quarter, templateRows, templateShares);
-      if (!syntheticRows.length) return;
-      quarter.segmentRows = syntheticRows;
-      quarter.segmentMap = Object.fromEntries(syntheticRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-      quarter.segmentSchemaTag = quarters[templateIndex].segmentSchemaTag;
-      quarter.segmentSchemaFamily = quarters[templateIndex].segmentSchemaFamily;
-      quarter.isBackfilledSegments = true;
-      quarter.isImputedSegments = !quarter.allowsSyntheticHarmonization;
-      if (quarter.taxonomyPhaseId === null || quarter.taxonomyPhaseId === undefined) {
-        quarter.taxonomyPhaseId = quarters[templateIndex]?.taxonomyPhaseId ?? quarter.taxonomyPhaseId;
-      }
-      quarter.reconciliationMode =
-        quarter.reconciliationMode === "none"
-          ? "template-harmonized"
-          : String(quarter.reconciliationMode || "").includes("template-harmonized")
-            ? quarter.reconciliationMode
-            : `${quarter.reconciliationMode}+template-harmonized`;
-    });
-  }
-
-  quarters.forEach((quarter) => {
-    if (!quarter?.isBackfilledSegments || !quarter?.segmentRows?.length) return;
-    const shouldPromoteSyntheticRows =
-      quarter.wasReportedOnlyRaw || quarter.insufficientSegments || quarterHasConceptualTaxonomy(quarter);
-    if (!shouldPromoteSyntheticRows) return;
-    quarter.rawSegmentRows = quarter.segmentRows.map((item) => ({ ...item }));
-    quarter.rawCoverageRatio = 1;
-    quarter.insufficientSegments = false;
-    quarter.wasReportedOnlyRaw = false;
-    quarter.hasRawSegments = true;
-  });
-
-  const finalTaxonomyPhases = buildBarTaxonomyPhases(company, quarters);
-  applyBarTaxonomyPhaseAlignment(company, quarters, finalTaxonomyPhases);
-
-  quarters.forEach((quarter) => {
-    if (!quarter?.hasRevenueValue || !Array.isArray(quarter.segmentRows) || !quarter.segmentRows.length) return;
-    const totalRevenueBn = Math.max(safeNumber(quarter.totalRevenueBn), 0.001);
-    const residualRow = quarter.segmentRows.find((item) => item?.key === "otherrevenue") || null;
-    const residualShare = safeNumber(residualRow?.valueBn) / totalRevenueBn;
-    const isSparseOfficialSegmentResidual =
-      !quarter.bridgeStyle &&
-      quarter.rawSegmentSource === "official-segments" &&
-      safeNumber(quarter.rawCoverageRatio, 0) < 0.72 &&
-      residualShare > 0.28;
-    if (isSparseOfficialSegmentResidual) {
-      quarter.segmentRows = [];
-      quarter.segmentMap = {};
-      quarter.hasRawSegments = false;
-      quarter.insufficientSegments = true;
-      quarter.allowsSyntheticHarmonization = false;
-      quarter.reconciliationMode =
-        quarter.reconciliationMode === "none" ? "residual-dominant" : `${quarter.reconciliationMode}+residual-dominant`;
-      return;
-    }
-    const tinyOptionalRows = quarter.segmentRows.filter((item) => {
-      const share = safeNumber(item?.valueBn) / totalRevenueBn;
-      return isBarTaxonomyOptionalRow(item) && share < 0.015;
-    });
-    if (!tinyOptionalRows.length) return;
-    quarter.segmentRows = quarter.segmentRows.filter((item) => !tinyOptionalRows.includes(item));
-    quarter.segmentMap = Object.fromEntries(quarter.segmentRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-  });
-
-  for (let index = 1; index < quarters.length - 1; index += 1) {
-    const quarter = quarters[index];
-    const residualRow = quarter.segmentRows.find((item) => item?.key === "otherrevenue") || null;
-    if (!quarter?.hasRevenueValue || !residualRow || quarter.rawSegmentSource === "official-groups") continue;
-    const preserveHighCoverageOfficialBreakout =
-      (quarter.rawSegmentSource === "official-segments" || quarter.rawSegmentSource === "structure-history") &&
-      safeNumber(quarter.rawCoverageRatio, 0) >= 0.85 &&
-      (quarter.rawSegmentRows || []).filter((item) => item?.key && item.key !== "reportedrevenue").length >= 2;
-    if (preserveHighCoverageOfficialBreakout) continue;
-    const previousQuarter = quarters[index - 1];
-    const nextQuarter = quarters[index + 1];
-    const previousKeys = stableQuarterKeys(previousQuarter);
-    const currentKeys = stableQuarterKeys(quarter);
-    const nextKeys = stableQuarterKeys(nextQuarter);
-    if (!previousKeys.length || previousKeys.join("|") !== currentKeys.join("|") || currentKeys.join("|") !== nextKeys.join("|")) continue;
-    const residualShare = safeNumber(residualRow?.valueBn) / Math.max(safeNumber(quarter.totalRevenueBn), 0.001);
-    if (!(residualShare > 0.01 && residualShare <= 0.1)) continue;
-    const previousShares = rowShareMap(previousQuarter.segmentRows);
-    const nextShares = rowShareMap(nextQuarter.segmentRows);
-    const averagedShares = {};
-    currentKeys.forEach((key) => {
-      averagedShares[key] = Math.max((safeNumber(previousShares[key]) + safeNumber(nextShares[key])) / 2, 0);
-    });
-    const totalShareWeight = Object.values(averagedShares).reduce((sum, value) => sum + safeNumber(value), 0);
-    if (!(totalShareWeight > 0.000001)) continue;
-    const redistributedRows = (quarter.segmentRows || [])
-      .filter((item) => item.key !== "otherrevenue")
-      .map((item) => ({
-        ...item,
-        valueBn: Number(
-          (
-            safeNumber(item.valueBn) +
-            (safeNumber(residualRow.valueBn) * safeNumber(averagedShares[item.key])) / totalShareWeight
-          ).toFixed(3)
-        ),
-      }));
-    rebuildQuarterRows(quarter, redistributedRows);
-    quarter.isSmoothedSegments = true;
-    appendReconciliationMode(quarter, "residual-absorbed");
-  }
-
-  quarters.forEach((quarter) => {
-    if (quarter.segmentRows.length || !quarter.hasRevenueValue) return;
-    const fallbackValue = safeNumber(quarter.totalRevenueBn, 0);
-    if (!(fallbackValue > 0.02)) return;
-    const fallbackMeta = canonicalBarSegmentMeta(company?.id, "reportedrevenue", "Reported revenue", "报告营收");
-    const fallbackRow = {
-      key: canonicalBarSegmentKey(company?.id, "reportedrevenue", "Reported revenue"),
-      name: fallbackMeta.name,
-      nameZh: fallbackMeta.nameZh,
-      valueBn: Number(fallbackValue.toFixed(3)),
-    };
-    quarter.segmentRows = [fallbackRow];
-    quarter.segmentMap = { [fallbackRow.key]: fallbackRow.valueBn };
-    quarter.reconciliationMode = quarter.reconciliationMode === "none" ? "fallback-single-segment" : quarter.reconciliationMode;
-  });
-
-  const dominantPhaseTemplateCoverage =
-    reliableTemplateIndexes.length > 0 ? dominantReliablePhaseIndexes.length / reliableTemplateIndexes.length : 0;
-  if (dominantReliablePhaseIndexes.length >= 6 && dominantPhaseTemplateCoverage >= 0.75) {
-    quarters.forEach((quarter, index) => {
-      const isReportedOnlyFallback =
-        quarter.hasRevenueValue &&
-        quarter.segmentRows.length === 1 &&
-        quarter.segmentRows[0]?.key === "reportedrevenue";
-      if (!isReportedOnlyFallback) return;
-      const templateIndex = pickNearestIndex(dominantReliablePhaseIndexes, index);
-      if (templateIndex === null || templateIndex === undefined) return;
-      const edgePayload = phaseEdgeTemplateSharePayload(quarter, templateIndex);
-      const templateRows = edgePayload?.templateRows || quarters[templateIndex]?.segmentRows || [];
-      const templateShares = edgePayload?.shareMap || rowShareMap(templateRows);
-      const syntheticRows = synthesizeRowsFromShares(quarter, templateRows, templateShares);
-      if (!syntheticRows.length) return;
-      quarter.segmentRows = syntheticRows;
-      quarter.segmentMap = Object.fromEntries(syntheticRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-      quarter.isBackfilledSegments = true;
-      quarter.isImputedSegments = true;
-      if (quarter.taxonomyPhaseId === null || quarter.taxonomyPhaseId === undefined) {
-        quarter.taxonomyPhaseId = dominantReliablePhaseId;
-      }
-      quarter.reconciliationMode =
-        quarter.reconciliationMode === "none"
-          ? "template-harmonized"
-          : String(quarter.reconciliationMode || "").includes("template-harmonized")
-            ? quarter.reconciliationMode
-            : `${quarter.reconciliationMode}+template-harmonized`;
-    });
-  }
-
-  const isStrictOfficialSegmentsSandwichQuarter = (quarter, previousQuarter, nextQuarter) => {
-    if (
-      !quarter?.hasRevenueValue ||
-      !previousQuarter?.hasRevenueValue ||
-      !nextQuarter?.hasRevenueValue ||
-      !(previousQuarter?.segmentRows?.length >= 2 && nextQuarter?.segmentRows?.length >= 2)
-    ) {
-      return false;
-    }
-    if (String(quarter?.rawSegmentSource || "") !== "official-segments") return false;
-    if (String(previousQuarter?.rawSegmentSource || "") === "fallback-reported") return false;
-    if (String(nextQuarter?.rawSegmentSource || "") === "fallback-reported") return false;
-    const previousKeys = stableQuarterKeys(previousQuarter);
-    const nextKeys = stableQuarterKeys(nextQuarter);
-    const currentKeys = stableQuarterKeys(quarter);
-    if (!previousKeys.length || previousKeys.join("|") !== nextKeys.join("|")) return false;
-    if (currentKeys.join("|") === previousKeys.join("|")) return false;
-    const coverage = safeNumber(quarter.rawCoverageRatio, null);
-    if (coverage !== null && (coverage < 0.72 || coverage > 1.6)) return false;
-    const neighborAverageRevenueBn = (safeNumber(previousQuarter.totalRevenueBn) + safeNumber(nextQuarter.totalRevenueBn)) / 2;
-    if (neighborAverageRevenueBn > 0.02) {
-      const revenueJumpRatio = safeNumber(quarter.totalRevenueBn) / neighborAverageRevenueBn;
-      if (revenueJumpRatio < 0.45 || revenueJumpRatio > 1.85) return false;
-    }
-    return true;
-  };
-
-  for (let index = 1; index < quarters.length - 1; index += 1) {
-    const quarter = quarters[index];
-    const previousQuarter = quarters[index - 1];
-    const nextQuarter = quarters[index + 1];
-    if (!isStrictOfficialSegmentsSandwichQuarter(quarter, previousQuarter, nextQuarter)) continue;
-
-    const previousKeys = stableQuarterKeys(previousQuarter);
-    const currentKeys = stableQuarterKeys(quarter);
-    const missingKeys = previousKeys.filter((key) => !currentKeys.includes(key));
-    const extraKeys = currentKeys.filter((key) => !previousKeys.includes(key));
-
-    if (missingKeys.length && !extraKeys.length) {
-      const rawResidualValue = safeNumber(quarter.segmentMap?.otherrevenue, 0);
-      const currentStableTotal = (quarter.segmentRows || []).reduce((sum, item) => {
-        if (!item?.key || item.key === "otherrevenue" || item.key === "reportedrevenue") return sum;
-        return sum + safeNumber(item.valueBn);
-      }, 0);
-      const availableGapValue = rawResidualValue > 0.02 ? rawResidualValue : Math.max(safeNumber(quarter.totalRevenueBn) - currentStableTotal, 0);
-      const previousShares = rowShareMap(previousQuarter.segmentRows);
-      const nextShares = rowShareMap(nextQuarter.segmentRows);
-      const weightByMissingKey = Object.fromEntries(
-        missingKeys.map((key) => [key, Math.max((safeNumber(previousShares[key]) + safeNumber(nextShares[key])) / 2, 0)])
-      );
-      const totalMissingWeight = Object.values(weightByMissingKey).reduce((sum, value) => sum + safeNumber(value), 0);
-      if (availableGapValue > 0.12 && totalMissingWeight > 0.000001) {
-        const missingRows = missingKeys
-          .map((key) => {
-            const estimatedValueBn = Number((availableGapValue * safeNumber(weightByMissingKey[key]) / totalMissingWeight).toFixed(3));
-            if (!(estimatedValueBn > 0.02)) return null;
-            const templateRow =
-              previousQuarter.segmentRows.find((item) => item.key === key) ||
-              nextQuarter.segmentRows.find((item) => item.key === key) ||
-              null;
-            const canonicalMeta = canonicalBarSegmentMeta(company?.id, key, templateRow?.name || "Segment", templateRow?.nameZh || "");
-            return {
-              key,
-              name: canonicalMeta.name || templateRow?.name || "Segment",
-              nameZh: canonicalMeta.nameZh || templateRow?.nameZh || translateBusinessLabelToZh(templateRow?.name || "Segment"),
-              valueBn: estimatedValueBn,
-            };
-          })
-          .filter(Boolean);
-        const missingValueTotal = missingRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-        if (missingValueTotal > 0.02) {
-          const nextRows = (quarter.segmentRows || []).filter((item) => item.key !== "otherrevenue");
-          nextRows.push(...missingRows);
-          const residualAfterFill = Number((availableGapValue - missingValueTotal).toFixed(3));
-          if (residualAfterFill > 0.03) {
-            const residualMeta = canonicalBarSegmentMeta(company?.id, "otherrevenue", "Other revenue", "其他营收");
-            nextRows.push({
-              key: canonicalBarSegmentKey(company?.id, "otherrevenue", "Other revenue"),
-              name: residualMeta.name,
-              nameZh: residualMeta.nameZh,
-              valueBn: residualAfterFill,
-            });
-          }
-          rebuildQuarterRows(quarter, nextRows);
-          quarter.isBackfilledSegments = true;
-          appendReconciliationMode(quarter, "strict-sandwich-gap-filled");
-          continue;
-        }
-      }
-    }
-
-    const previousShares = rowShareMap(previousQuarter.segmentRows);
-    const nextShares = rowShareMap(nextQuarter.segmentRows);
-    const blendedShares = {};
-    previousKeys.forEach((key) => {
-      blendedShares[key] = (safeNumber(previousShares[key]) + safeNumber(nextShares[key])) / 2;
-    });
-    const syntheticRows = synthesizeRowsFromShares(quarter, previousQuarter.segmentRows, blendedShares);
-    if (!syntheticRows.length) continue;
-    quarter.segmentRows = syntheticRows;
-    quarter.segmentMap = Object.fromEntries(syntheticRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-    quarter.segmentSchemaTag = previousQuarter.segmentSchemaTag;
-    quarter.segmentSchemaFamily = previousQuarter.segmentSchemaFamily;
-    quarter.isBackfilledSegments = true;
-    quarter.isSmoothedSegments = true;
-    appendReconciliationMode(quarter, "strict-sandwich-harmonized");
-  }
-
-  const isStrictOfficialGroupsSandwichQuarter = (quarter, previousQuarter, nextQuarter) => {
-    if (
-      !quarter?.hasRevenueValue ||
-      !previousQuarter?.hasRevenueValue ||
-      !nextQuarter?.hasRevenueValue ||
-      !(previousQuarter?.segmentRows?.length >= 2 && nextQuarter?.segmentRows?.length >= 2)
-    ) {
-      return false;
-    }
-    if (String(quarter?.rawSegmentSource || "") !== "official-groups") return false;
-    const previousKeys = stableQuarterKeys(previousQuarter);
-    const nextKeys = stableQuarterKeys(nextQuarter);
-    const currentKeys = stableQuarterKeys(quarter);
-    if (!previousKeys.length || previousKeys.join("|") !== nextKeys.join("|")) return false;
-    if (currentKeys.join("|") === previousKeys.join("|")) return false;
-    const coverage = safeNumber(quarter.rawCoverageRatio, null);
-    return coverage === null || (coverage >= 0.95 && coverage <= 1.05);
-  };
-
-  for (let index = 1; index < quarters.length - 1; index += 1) {
-    const quarter = quarters[index];
-    const previousQuarter = quarters[index - 1];
-    const nextQuarter = quarters[index + 1];
-    if (!isStrictOfficialGroupsSandwichQuarter(quarter, previousQuarter, nextQuarter)) continue;
-
-    const targetSignature = stableQuarterKeys(previousQuarter).join("|");
-    const alignment = alignQuarterRowsToAnchorRegime(company, quarter, previousQuarter);
-    const alignedKeys = [...new Set((alignment.rows || []).map((item) => item?.key).filter((key) => key && key !== "otherrevenue" && key !== "reportedrevenue"))].sort();
-    if (alignment.comparable && alignedKeys.join("|") === targetSignature) {
-      const reconciled = reconcileBarSegmentRowsToRevenue(company, alignment.rows, quarter.totalRevenueBn, {
-        minCoverageForResidualAddition: 0.62,
-      });
-      quarter.segmentRows = reconciled.rows;
-      quarter.segmentMap = Object.fromEntries(reconciled.rows.map((item) => [item.key, safeNumber(item.valueBn)]));
-      quarter.segmentSchemaTag = previousQuarter.segmentSchemaTag;
-      quarter.segmentSchemaFamily = previousQuarter.segmentSchemaFamily;
-      quarter.isBackfilledSegments = true;
-      appendReconciliationMode(quarter, "strict-official-groups-aligned");
-      continue;
-    }
-  }
-
-  const shareMapForQuarter = (quarter) => {
-    const total = quarter.segmentRows.reduce((sum, item) => sum + safeNumber(item.valueBn), 0);
-    if (!(total > 0.02)) return {};
-    return Object.fromEntries(
-      quarter.segmentRows.map((item) => [item.key, safeNumber(item.valueBn) / total])
-    );
-  };
-
-  for (let index = 1; index < quarters.length - 1; index += 1) {
-    const quarter = quarters[index];
-    const previousQuarter = quarters[index - 1];
-    const nextQuarter = quarters[index + 1];
-    if (
-      quarter.segmentRows.length < 2 ||
-      previousQuarter.segmentRows.length < 2 ||
-      nextQuarter.segmentRows.length < 2 ||
-      !quarter.hasRevenueValue
-    ) {
-      continue;
-    }
-    const quarterKeys = [...new Set(quarter.segmentRows.map((item) => item.key))].sort();
-    const previousKeys = [...new Set(previousQuarter.segmentRows.map((item) => item.key))].sort();
-    const nextKeys = [...new Set(nextQuarter.segmentRows.map((item) => item.key))].sort();
-    if (
-      quarterKeys.length !== previousKeys.length ||
-      quarterKeys.length !== nextKeys.length ||
-      quarterKeys.join("|") !== previousKeys.join("|") ||
-      quarterKeys.join("|") !== nextKeys.join("|")
-    ) {
-      continue;
-    }
-
-    const currentShares = shareMapForQuarter(quarter);
-    const previousShares = shareMapForQuarter(previousQuarter);
-    const nextShares = shareMapForQuarter(nextQuarter);
-    const neighborAverageRevenueBn = (safeNumber(previousQuarter.totalRevenueBn) + safeNumber(nextQuarter.totalRevenueBn)) / 2;
-    const revenueJumpRatio =
-      neighborAverageRevenueBn > 0.02 ? safeNumber(quarter.totalRevenueBn) / neighborAverageRevenueBn : 1;
-
-    let maxShareDeviation = 0;
-    let topShare = 0;
-    quarterKeys.forEach((key) => {
-      const currentShare = safeNumber(currentShares[key]);
-      const neighborShare = (safeNumber(previousShares[key]) + safeNumber(nextShares[key])) / 2;
-      maxShareDeviation = Math.max(maxShareDeviation, Math.abs(currentShare - neighborShare));
-      topShare = Math.max(topShare, currentShare);
-    });
-
-    const shouldRebalance =
-      quarterAllowsAggressiveNeighborRebalance(quarter) &&
-      maxShareDeviation > 0.3 &&
-      topShare > 0.68 &&
-      revenueJumpRatio < 1.3 &&
-      !quarter.isSmoothedSegments;
-    if (!shouldRebalance) continue;
-
-    const rebalancedRows = quarter.segmentRows.map((item) => {
-      const neighborShare = (safeNumber(previousShares[item.key]) + safeNumber(nextShares[item.key])) / 2;
-      const valueBn = Number((safeNumber(quarter.totalRevenueBn) * clamp(neighborShare, 0, 1)).toFixed(3));
-      return {
-        ...item,
-        valueBn,
-      };
-    });
-    const rebalancedTotal = rebalancedRows.reduce((sum, item) => sum + safeNumber(item.valueBn), 0);
-    const residual = Number((safeNumber(quarter.totalRevenueBn) - rebalancedTotal).toFixed(3));
-    if (Math.abs(residual) > 0.004 && rebalancedRows.length) {
-      rebalancedRows[0].valueBn = Number((safeNumber(rebalancedRows[0].valueBn) + residual).toFixed(3));
-    }
-    rebalancedRows.sort((left, right) => safeNumber(right.valueBn) - safeNumber(left.valueBn));
-    quarter.segmentRows = rebalancedRows;
-    quarter.segmentMap = Object.fromEntries(rebalancedRows.map((item) => [item.key, safeNumber(item.valueBn)]));
-    quarter.isSmoothedSegments = true;
-    quarter.reconciliationMode =
-      quarter.reconciliationMode === "none"
-        ? "neighbor-share-rebalanced"
-        : `${quarter.reconciliationMode}+neighbor-share-rebalanced`;
-  }
-
-  const visibleQuarterKeySet = new Set(includeAllQuarters ? allValidQuarterKeys : selectedQuarterKeys);
-  const visibleQuarters = quarters.filter((quarter) => visibleQuarterKeySet.has(quarter.quarterKey));
-  if (!visibleQuarters.length) return null;
 
   const fullHistoryTotals = new Map();
   quarters.forEach((quarter) => {
@@ -6090,99 +4674,36 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
     .sort((left, right) => right[1] - left[1])
     .map(([key]) => key);
 
+  // Pick the same product group across windows. Never fold an unexplained
+  // difference, a whole-company total, or an explicitly disclosed "Other" into it.
+  const protectedKeys = new Set(["unclassified", "reportedrevenue", "otherrevenue", "othersegments", "otherproducts"]);
+  const groupProducts = fullHistorySegmentKeys.length > 10 && quarters.some(q => q.segmentRows.length > 9);
+  if (groupProducts) {
+    const retained = new Set(fullHistorySegmentKeys.filter(key => protectedKeys.has(key)));
+    for (const key of fullHistorySegmentKeys) {
+      if (retained.size >= 8) break;
+      retained.add(key);
+    }
+    visibleQuarters = visibleQuarters.map(quarter => {
+      const grouped = quarter.segmentRows.filter(row => !retained.has(row.key));
+      if (!grouped.length) return quarter;
+      const valueBn = Number(grouped.reduce((sum, row) => sum + row.valueBn, 0).toFixed(9));
+      const segmentRows = quarter.segmentRows.filter(row => retained.has(row.key));
+      segmentRows.push({ key: "othersegmentscombined", name: "Remaining categories", nameZh: "其余类别合计", valueBn });
+      return { ...quarter, segmentRows, segmentMap: Object.fromEntries(segmentRows.map(row => [row.key, row.valueBn])) };
+    });
+  }
   const totals = new Map();
   const nameRegistry = new Map();
-  visibleQuarters.forEach((quarter) => {
-    quarter.segmentRows.forEach((item) => {
-      totals.set(item.key, (totals.get(item.key) || 0) + safeNumber(item.valueBn));
-      if (!nameRegistry.has(item.key)) {
-        const canonicalMeta = canonicalBarSegmentMeta(company?.id, item.key, item.name, item.nameZh || "");
-        nameRegistry.set(item.key, {
-          name: canonicalMeta.name || item.name,
-          nameZh: canonicalMeta.nameZh || item.nameZh || translateBusinessLabelToZh(item.name || ""),
-        });
-      }
-    });
-  });
-
-  const visibleRevenueTotalBn = visibleQuarters.reduce((sum, quarter) => sum + safeNumber(quarter?.totalRevenueBn), 0);
-  const maxValueBySegment = new Map();
-  visibleQuarters.forEach((quarter) => {
-    Object.entries(quarter.segmentMap || {}).forEach(([key, value]) => {
-      maxValueBySegment.set(key, Math.max(maxValueBySegment.get(key) || 0, safeNumber(value)));
-    });
-  });
-  const minVisibleSegmentTotalBn = safeNumber(company?.classificationPolicy?.minVisibleBarSegmentTotalBn, 0.08);
-  const minVisibleSegmentMaxBn = safeNumber(company?.classificationPolicy?.minVisibleBarSegmentMaxBn, 0.05);
-  const minVisibleSegmentShare = safeNumber(company?.classificationPolicy?.minVisibleBarSegmentShare, 0.003);
-  const visibleBarSegmentKeys = new Set(
-    [...totals.keys()].filter((key) => {
-      const totalValue = safeNumber(totals.get(key));
-      const maxValue = safeNumber(maxValueBySegment.get(key));
-      if (totalValue <= 0.005) return false;
-      if (key === "reportedrevenue" || key === "otherrevenue" || key === "__other_segments__") return true;
-      return (
-        totalValue >= minVisibleSegmentTotalBn ||
-        maxValue >= minVisibleSegmentMaxBn ||
-        (visibleRevenueTotalBn > 0.02 && totalValue / visibleRevenueTotalBn >= minVisibleSegmentShare)
-      );
-    })
-  );
-  if (visibleBarSegmentKeys.size && visibleBarSegmentKeys.size < totals.size) {
-    visibleQuarters.forEach((quarter) => {
-      quarter.segmentMap = Object.fromEntries(
-        Object.entries(quarter.segmentMap || {}).filter(([key]) => visibleBarSegmentKeys.has(key))
-      );
-      quarter.segmentRows = (quarter.segmentRows || []).filter((item) => visibleBarSegmentKeys.has(item.key));
-    });
-    [...totals.keys()].forEach((key) => {
-      if (!visibleBarSegmentKeys.has(key)) totals.delete(key);
-    });
+  for (const quarter of visibleQuarters) {
+    for (const row of quarter.segmentRows) {
+      totals.set(row.key, (totals.get(row.key) || 0) + row.valueBn);
+      nameRegistry.set(row.key, row);
+    }
   }
-
-  let sortedSegmentKeys = [...totals.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .map(([key]) => key);
-
+  const order = [...preferredOrder, ...fullHistorySegmentKeys];
+  const sortedSegmentKeys = [...new Set([...order, ...totals.keys()])].filter(key => totals.has(key));
   if (!sortedSegmentKeys.length) return null;
-
-  const maxSegments = 9;
-  if (sortedSegmentKeys.length > maxSegments) {
-    const keepKeys = new Set(sortedSegmentKeys.slice(0, maxSegments - 1));
-    const otherKey = "__other_segments__";
-    nameRegistry.set(otherKey, {
-      name: "Other segments",
-      nameZh: "其他分部",
-    });
-    visibleQuarters.forEach((quarter) => {
-      let otherValue = 0;
-      const nextMap = {};
-      Object.entries(quarter.segmentMap).forEach(([key, value]) => {
-        if (keepKeys.has(key)) {
-          nextMap[key] = safeNumber(value);
-        } else {
-          otherValue += safeNumber(value);
-        }
-      });
-      if (otherValue > 0.02) {
-        nextMap[otherKey] = Number(otherValue.toFixed(3));
-      }
-      quarter.segmentMap = nextMap;
-      quarter.totalRevenueBn =
-        safeNumber(quarter.totalRevenueBn, null) > 0.02
-          ? safeNumber(quarter.totalRevenueBn)
-          : Object.values(nextMap).reduce((sum, value) => sum + safeNumber(value), 0);
-    });
-    totals.clear();
-    visibleQuarters.forEach((quarter) => {
-      Object.entries(quarter.segmentMap).forEach(([key, value]) => {
-        totals.set(key, (totals.get(key) || 0) + safeNumber(value));
-      });
-    });
-    sortedSegmentKeys = [...totals.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .map(([key]) => key);
-  }
 
   const stableColorSegmentKeys = [
     ...fullHistorySegmentKeys,
@@ -6218,7 +4739,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
     quarters: visibleQuarters,
     segmentStats,
     colorBySegment,
-    stackOrder: segmentStats.slice().sort((left, right) => left.totalValueBn - right.totalValueBn).map((item) => item.key),
+    stackOrder: sortedSegmentKeys.slice().reverse(),
     maxRevenueBn: Math.max(
       ...visibleQuarters.map((item) => safeNumber(item.totalRevenueBn)),
       maxStackRevenueBn,
@@ -6238,6 +4759,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
     windowUnitLabelZh,
     displayCurrencySet,
     sourceCurrencySet,
+    displayCurrency: primaryDisplayCurrency,
     primaryDisplayCurrency,
   };
 }
@@ -6293,9 +4815,19 @@ function barChartUnitSpec(history) {
   };
 }
 
+function barSegmentTreatment(company, quarter, focusKey) {
+  const bridge = quarter.segmentRows?.some(row => row.historicalTaxonomyBridge && (!focusKey || focusKey === row.key));
+  const derived = quarter.hasDerivedComponents && (!focusKey || quarter.entry?.officialRevenueSegments?.some(row =>
+    row.valueMethod === "consolidated-less-disclosed-components" &&
+    canonicalBarSegmentKey(company?.id, row.memberKey, row.name) === focusKey
+  ));
+  return { bridge, derived };
+}
+
 function formatBarSegmentValue(valueBn, history) {
   const unitSpec = barChartUnitSpec(history);
   const numeric = unitSpec.displayValue(valueBn);
+  if (numeric > 0 && numeric < .05) return String(Number(numeric.toPrecision(2)));
   if (numeric >= 100) return `${Math.round(numeric)}`;
   if (Math.abs(numeric - Math.round(numeric)) < 0.05) return `${Math.round(numeric)}`;
   return numeric.toFixed(numeric >= 10 ? 0 : 1).replace(/\.0$/, "");

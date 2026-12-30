@@ -35,7 +35,9 @@
   }
   function decimal(value, digits = 2) {
     const n = number(value);
-    return n === null ? "—" : n.toLocaleString("zh-CN", { maximumFractionDigits: digits });
+    if (n === null) return "—";
+    const precision = n && Math.abs(n) < 0.5 * 10 ** -digits ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: digits };
+    return n.toLocaleString("zh-CN", precision);
   }
   function percent(value) { return number(value) === null ? "—" : `${decimal(value, 1)}%`; }
   function safeUrl(value) {
@@ -68,8 +70,9 @@
       segment: currentChartViewMode() === "bars" ? state.barSegmentKey : null,
     };
     writeStorage(STORAGE_KEY, { ...selection, favorites: [...ui.favorites], sort: ui.sort, keepQuarter: !!state.keepQuarterOnCompanySwitch });
+    let url;
     try {
-      const url = new URL(globalScope.location.href);
+      url = new URL(globalScope.location.href);
       url.searchParams.set("company", selection.company);
       url.searchParams.set("quarter", selection.quarter);
       url.searchParams.set("view", selection.view);
@@ -80,6 +83,8 @@
       if (ui.table) url.searchParams.set("table", "1"); else url.searchParams.delete("table");
       globalScope.history.replaceState(null, "", url);
     } catch (_) { /* Rendering also works without URL/history access. */ }
+    // Sharing still needs the current selection if the browser blocked replaceState.
+    return url?.href;
   }
   function selectionFrom(saved, params) {
     // A shared selection takes precedence over every saved selection field.
@@ -190,7 +195,7 @@
   }
   function syncExportButtons() {
     ["downloadSvgBtn", "downloadPngBtn", "downloadHdBtn", "downloadCsvBtn", "editImageBtn", "dataViewBtn", "shareViewBtn", "openSourcesBtn"].forEach((id) => {
-      if ($(id)) $(id).disabled = ui.busy || ui.exportBusy || !ui.snapshot || (id === "editImageBtn" && !isInteractiveSankeyEditable());
+      if ($(id)) $(id).disabled = ui.busy || ui.exportBusy || !ui.snapshot || (id === "downloadCsvBtn" && !ui.rows.length) || (id === "editImageBtn" && !isInteractiveSankeyEditable());
     });
   }
   function fail(message) {
@@ -224,15 +229,22 @@
     ["kpiRevenueValue", "kpiGrossMarginValue", "kpiOperatingMarginValue", "kpiNetMarginValue", "kpiRevenueDelta", "kpiGrossMarginDelta", "kpiOperatingMarginDelta", "kpiNetMarginDelta"].forEach((id) => { if ($(id)) $(id).textContent = "—"; });
   }
 
+  function grossComponentTotal(snapshot) {
+    if (snapshot.officialRevenueStyle !== "visa-revenue-components") return null;
+    const total = (snapshot.businessGroups || []).reduce((sum, group) => sum + (number(group.valueBn) || 0), 0);
+    return total > number(snapshot.revenueBn) ? total : null;
+  }
   function insights(snapshot) {
     const result = [];
     const yoy = number(snapshot.revenueYoyPct);
     if (yoy !== null) result.push(`营收同比<strong>${yoy >= 0 ? "增长" : "下降"} ${decimal(Math.abs(yoy), 1)}%</strong>`);
     const groups = (snapshot.businessGroups || []).filter((row) => number(row.valueBn) !== null).slice().sort((a, b) => Number(b.valueBn) - Number(a.valueBn));
     const top = groups[0];
-    if (groups.length > 1 && number(snapshot.revenueBn) > 0 && top && top.valueBn <= snapshot.revenueBn * 1.01) {
+    const gross = grossComponentTotal(snapshot);
+    const total = gross || number(snapshot.revenueBn);
+    if (groups.length > 1 && total > 0 && top && top.valueBn <= total * 1.01) {
       const label = top.nameZh || translateBusinessLabelToZh(top.name || "") || top.name;
-      result.push(`${esc(label)}占营收 <strong>${percent(top.valueBn / snapshot.revenueBn * 100)}</strong>`);
+      result.push(`${esc(label)}占${gross ? "扣除客户激励前营收" : "营收"} <strong>${percent(top.valueBn / total * 100)}</strong>`);
     }
     const delta = number(snapshot.operatingMarginYoyDeltaPp);
     if (delta !== null) result.push(`营业利润率同比<strong>${delta >= 0 ? "提高" : "下降"} ${decimal(Math.abs(delta), 1)} 个百分点</strong>`);
@@ -244,7 +256,7 @@
     const groups = [...(snapshot.businessGroups || []), ...(snapshot.leftDetailGroups || []).flatMap((group) => group.items || [])];
     if (groups.some((row) => row.inferredFromQuarter)) warnings.push("部分业务金额按邻近报告期的结构推算，不属于当期直接披露。请结合原始财报核验。");
     if (groups.some((row) => row.syntheticResidual)) warnings.push("部分业务金额由营收合计减去已披露分部计算得到，属于差额补齐。");
-    if (/history-harmonized/i.test(snapshot.sourceLabel || "")) warnings.push("当前业务结构使用历史分类对齐或回填；图中分类不一定等同于当期原始披露名称。");
+    if (/history-harmonized/i.test(snapshot.sourceLabel || "")) warnings.push("当前业务结构按历史图的分类规则整理本期披露，类别名称可能与原文不同。");
     if (snapshot.operatingExpensesSourceReliable === false || snapshot.nonOperatingSourceReliable === false) warnings.push("部分利润桥项目由财务恒等式对账计算，未直接采用原始字段。数据表可对照原始值与图中金额。");
     if (snapshot.bridgeCoverageMode === "revenue-only") warnings.push("本期利润项目不完整，图表仅展示可用的营收数据。");
     if (entry.statementPresentationNote) warnings.push(entry.statementPresentationNote);
@@ -254,7 +266,9 @@
     if (history?.missingQuarterCount > 0) warnings.push(`历史窗口内 ${history.missingQuarterCount} 个报告期缺少可用数据，图表连续不代表原始披露完整。`);
     if (history?.basis === "recast") warnings.push(history.basisNoteZh);
     else if (!history && snapshot.revenueRestatementNote) warnings.push(snapshot.revenueRestatementNote);
-    else if (history?.taxonomyBreaks?.length || (!history?.focusedSegment && (entry.officialRevenueTaxonomyChangedFromPreviousQuarter || entry.officialRevenueTaxonomyChangedFromPriorYear))) warnings.push("业务分类在历史期间发生变化，趋势图按可比较分类归并；比较时请留意口径变化。");
+    else if (history?.taxonomyBreaks?.length || (!history?.focusedSegment && (entry.officialRevenueTaxonomyChangedFromPreviousQuarter || entry.officialRevenueTaxonomyChangedFromPriorYear))) warnings.push("业务分类在历史期间发生变化。跨期比较时，请留意分部的披露范围。");
+    if (history?.quarters?.some(usesGrossComponents)) warnings.push("营收趋势按扣除客户激励前的分项收入计算合计和占比。财务指标显示扣除客户激励后的净营收。");
+    if (showBarRevenueDifference(history)) warnings.push("部分报告期的分部合计与营收合计存在差额。数据表列出差额，具体原因请核对财报。");
     const meta = entry.statementMeta || {};
     if (number(entry.statementSpanQuarters || meta.statementSpanQuarters || meta.spanQuarters) > 1) warnings.push(`本期原始期间覆盖 ${entry.statementSpanQuarters || meta.statementSpanQuarters || meta.spanQuarters} 个季度，请勿将累计值与单季值直接比较。`);
     return warnings;
@@ -299,17 +313,77 @@
     const issues = Array.isArray(diagnostic?.issues) ? diagnostic.issues : [];
     $("diagnosticsNote").textContent = diagnostic ? `构建时解析检查${issues.length ? `记录：${issues.map((issue) => issueLabels[issue] || issue).join("；")}` : "未记录问题"}。该记录可能早于后续补充数据，不代表财报审计意见或数据准确率。` : "本期没有解析检查记录。未记录问题不代表数据已通过人工核验。";
   }
+  function barPeriodLabel(quarter) {
+    // A second-half bar is derived from the annual filing, not the full fiscal year.
+    if (quarter.isDerivedIncrementalPeriod) return quarter.label || quarter.quarterKey;
+    return quarter.entry?.fiscalLabel || quarter.label || quarter.quarterKey;
+  }
+  function usesGrossComponents(quarter) {
+    return quarter.reconciliationMode === "official-gross-components";
+  }
+  function barRevenueDifference(quarter) {
+    const total = number(quarter.totalRevenueBn);
+    if (total === null || quarter.hasRevenueValue === false || quarter.isMissingQuarterData) return null;
+    const values = Object.values(quarter.segmentMap || {}).map(number).filter(value => value !== null);
+    if (!values.length) return null;
+    return Number((total - values.reduce((sum, amount) => sum + amount, 0)).toFixed(3));
+  }
+  function showBarRevenueDifference(history) {
+    // A drilldown intentionally hides the remaining stack. In full view, allow
+    // half a unit of rounding per value (the chart keeps three decimal places).
+    return !history?.focusedSegment && history?.quarters?.some(quarter => {
+      const difference = barRevenueDifference(quarter);
+      const rounding = (Object.keys(quarter.segmentMap || {}).length + 1) * 0.0005;
+      return difference !== null && Math.abs(difference) > rounding;
+    });
+  }
+  function barDataStatus(company, history, quarter) {
+    if (quarter.hasRevenueValue === false || quarter.isMissingQuarterData) return "本期数据缺失";
+    const labels = [];
+    if (history.basis === "recast") {
+      if (quarter.quarterKey < history.recastFirstQuarter) labels.push("原始披露（原分类）");
+      else labels.push(BAR_RECAST_HISTORIES[company.id]?.quarters?.[quarter.quarterKey] ? "官方历史重列" : "当期披露（新口径）");
+    }
+    if (quarter.wasReportedOnlyRaw) labels.push("仅有营收总额");
+    const treatment = barSegmentTreatment(company, quarter, history.focusedSegment?.key);
+    if (treatment.derived) labels.push("含当期差额计算的分部");
+    if (treatment.bridge) labels.push("按后续口径归并");
+    if (quarter.isDerivedIncrementalPeriod) labels.push("下半年（全年减上半年）");
+    if (usesGrossComponents(quarter)) labels.push("扣除客户激励前");
+    if (quarter.isImputedSegments) labels.push("包含推算分类");
+    else if (quarter.isBackfilledSegments) labels.push("包含历史回填");
+    else if (quarter.isSmoothedSegments) labels.push("包含平滑处理");
+    const focus = history.focusedSegment;
+    if (focus && number(quarter.segmentMap?.[focus.key]) === null) labels.push("本期无该分部数据");
+    if ((!focus || focus.key === "unclassified") && number(quarter.segmentMap?.unclassified) > 0) labels.push("含未分类差额");
+    return labels.join(" · ") || "按图表分类列示";
+  }
+  function buildBarTable(company, history) {
+    const { quarters, focusedSegment, segmentStats = [] } = history;
+    const showDifference = showBarRevenueDifference(history);
+    const totalLabel = quarters.every(usesGrossComponents) ? "扣除客户激励前营收合计（十亿）" : "营收合计（十亿）";
+    const headers = ["报告期", "财务期间", "显示币种", totalLabel, ...segmentStats.map(localizedBarSegmentName)];
+    if (showDifference) headers.push("营收合计减分部合计（十亿）");
+    headers.push("数据状态");
+    const rows = quarters.map(quarter => {
+      const missing = quarter.hasRevenueValue === false || quarter.isMissingQuarterData;
+      const currency = quarter.displayCurrency || history.primaryDisplayCurrency || "USD";
+      const row = [quarter.quarterKey, barPeriodLabel(quarter), currency, missing ? null : number(quarter.totalRevenueBn),
+        ...segmentStats.map(segment => missing ? null : number(quarter.segmentMap?.[segment.key]))];
+      if (showDifference) row.push(barRevenueDifference(quarter));
+      row.push(barDataStatus(company, history, quarter));
+      return row;
+    });
+    const caption = focusedSegment ? barChartTitle(company, focusedSegment) : `${company.nameZh || company.nameEn} · 当前窗口分部营收`;
+    let note = "金额单位为十亿，币种见各行。空白表示本期无可用金额。";
+    if (history.basis === "recast") note += history.basisNoteZh + "。";
+    if (showDifference) note += "差额按表中营收合计减去各分部金额计算，负值表示分部合计较高。";
+    return { headers, rows, caption, note };
+  }
   function buildTable(snapshot, company, history) {
-    if (history) {
-      const segments = history.segmentStats || [];
-      const headers = ["报告期", "财季", "显示币种", "营收合计（十亿）", ...segments.map(localizedBarSegmentName), "数据状态"];
-      const rows = history.quarters.map((quarter) => {
-        const missing = quarter.hasRevenueValue === false || quarter.isMissingQuarterData;
-        const status = missing ? "本期数据缺失" : history.basis === "recast" ? (quarter.quarterKey < history.recastFirstQuarter ? "原始披露（原分类）" : quarter.quarterKey <= "2026Q2" ? "官方历史重列" : "当期披露（新口径）") : quarter.isImputedSegments ? "包含推算分类" : quarter.isBackfilledSegments ? "包含历史回填" : quarter.isSmoothedSegments ? "包含平滑处理" : "按图表可比口径整理";
-        return [quarter.quarterKey, quarter.entry?.fiscalLabel || quarter.label || "", quarter.displayCurrency || history.primaryDisplayCurrency || "USD", missing ? null : number(quarter.totalRevenueBn), ...segments.map((segment) => missing ? null : number(quarter.segmentMap?.[segment.key])), status];
-      });
-      const caption = history.focusedSegment ? barChartTitle(company, history.focusedSegment) : `${company.nameZh || company.nameEn} · 当前窗口分部营收`;
-      return { headers, rows, caption, note: history.basis === "recast" ? `金额单位为十亿美元。${history.basisNoteZh}；历史季度不作删除或推算。` : "金额单位为十亿；币种见各行。业务分类与图表一致，可能经过历史分类归并、差额补齐或换算；空白表示该分部本期无可用金额。" };
+    if (history) return buildBarTable(company, history);
+    if (currentChartViewMode() === "bars") {
+      return { headers: [], rows: [], caption: "暂无可用的分部历史数据", note: "请选择其他报告期。" };
     }
     const entry = resolveSankeyFinancialEntry(company.financials?.[snapshot.quarterKey]) || {};
     const scale = number(snapshot.displayScaleFactor) || 1;
@@ -329,7 +403,7 @@
     for (const group of snapshot.businessGroups || []) {
       const raw = (entry.officialRevenueSegments || []).find((item) => (item.memberKey && item.memberKey === group.memberKey) || item.name === group.name);
       const value = number(group.valueBn);
-      const treatment = group.inferredFromQuarter ? `按 ${group.inferredFromQuarter} 结构推算` : group.syntheticResidual ? "由营收差额计算" : snapshot.revenueBasis === "official-recast" ? "官方历史重列（第 15 页）" : /history-harmonized/i.test(snapshot.sourceLabel || "") ? "历史分类归并 / 回填" : raw ? "业务分类，见原文核验" : "图中业务分类，见来源";
+      const treatment = group.inferredFromQuarter ? `按 ${group.inferredFromQuarter} 结构推算` : group.syntheticResidual ? "由营收差额计算" : snapshot.revenueBasis === "official-recast" ? "官方历史重列（第 15 页）" : /history-harmonized/i.test(snapshot.sourceLabel || "") ? "本期披露按历史图分类归并" : raw ? "业务分类，见原文核验" : "图中业务分类，见来源";
       rows.push([`业务 · ${group.nameZh || group.name}`, number(raw?.valueBn), value === null ? null : value * scale, treatment]);
     }
     if (snapshot.revenueBasis === "official-recast") {
@@ -504,16 +578,20 @@
         if (item) fields[group + "-" + i] = [item.nameZh || translateBusinessLabelToZh(item.name || "") || item.name, item.valueBn];
       });
     }
-    function add(node, label, value, total, currency, period) {
+    function add(node, label, value, total, currency, period, denominator = "营收") {
       if (!label || number(value) === null) return;
-      const share = total > 0 && value !== total ? " · 占营收 " + percent(value / total * 100) : "";
+      const share = total > 0 && value !== total ? " · 占" + denominator + " " + percent(value / total * 100) : "";
       tips.set(node, `<span>${esc(period)}</span><strong>${esc(label)}</strong>${esc(currency)} ${decimal(value, 3)}B${share}`);
     }
     const outputs = refs.chartOutput;
+    const gross = grossComponentTotal(snapshot);
     outputs.querySelectorAll("[data-edit-node-visible-id]").forEach(node => {
-      const [name, raw] = fields[node.dataset.editNodeVisibleId] || [];
+      const id = node.dataset.editNodeVisibleId;
+      const [name, raw] = fields[id] || [];
       const scale = number(snapshot.displayScaleFactor) || 1;
-      if (number(raw) !== null) add(node, localizeChartPhrase(name), raw * scale, snapshot.revenueBn * scale, snapshot.displayCurrency || "USD", snapshot.fiscalLabel || snapshot.quarterKey);
+      const grossUnit = gross && id.startsWith("source-");
+      if (number(raw) !== null) add(node, localizeChartPhrase(name), raw * scale, (grossUnit ? gross : snapshot.revenueBn) * scale,
+        snapshot.displayCurrency || "USD", snapshot.fiscalLabel || snapshot.quarterKey, grossUnit ? "扣除客户激励前营收" : "营收");
     });
     const selectable = new Set();
     outputs.querySelectorAll("[data-bar-series] > :is(rect,path)").forEach((node, index) => {
@@ -521,7 +599,8 @@
       if (!mark?.key) return;
       const segment = history.segmentStats.find(item => item.key === mark.key);
       const q = mark.quarter;
-      add(node, localizedBarSegmentName(segment) || mark.key, mark.value, q.totalRevenueBn, q.displayCurrency || history.primaryDisplayCurrency, q.entry?.fiscalLabel || q.quarterKey);
+      add(node, localizedBarSegmentName(segment) || mark.key, mark.value, q.totalRevenueBn,
+        q.displayCurrency || history.primaryDisplayCurrency, barPeriodLabel(q), usesGrossComponents(q) ? "扣除客户激励前营收" : "营收");
       if (!history.focusedSegment) {
         node.dataset.barSegment = mark.key;
         selectable.add(mark.key);
@@ -596,12 +675,13 @@
     if ($("editingActions")) $("editingActions").hidden = !state.editor.enabled || bars || ui.table;
     if (refs.editImageBtn) refs.editImageBtn.setAttribute("aria-pressed", String(state.editor.enabled));
     if (refs.resetImageBtn) refs.resetImageBtn.textContent = "重置排版";
-    const basis = ui.history?.basis === "recast" ? "最新口径重列" : "按可比口径归并";
+    const basis = ui.history?.basis === "recast" ? "最新口径重列" :
+      ui.history?.quarters?.every(usesGrossComponents) ? "扣除客户激励前" : "按各期分类列示";
     const focus = ui.history?.focusedSegment;
     const hint = focus
       ? (ui.history.quarters.some(q => q.segmentMap[focus.key] == null) ? " · “—” 表示该期无分部数据" : "")
       : " · 点按柱块或图例查看单项营收";
-    $("chartCaption").textContent = ui.table ? "表格可横向滚动，支持导出 CSV" :
+    $("chartCaption").textContent = bars && !ui.history ? "暂无可用的分部历史数据" : ui.table ? "表格可横向滚动，支持导出 CSV" :
       bars ? `共 ${ui.history?.quarters?.length || 0} 期 · ${basis}${hint}` : "点按图中节点查看金额和营收占比";
     syncUndoButtons();
     syncFullscreen();
@@ -679,8 +759,7 @@
     }
   }
   function share() {
-    persist();
-    $("shareUrl").value = globalScope.location.href;
+    $("shareUrl").value = persist() || globalScope.location.href;
     const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(globalScope.location.hostname);
     $("shareHelp").textContent = local ? "这是本地预览地址，可在这台电脑上恢复当前公司、报告期和视图。" : "复制链接后，可恢复当前公司、报告期和图表设置。";
     $("shareDialog").showModal();

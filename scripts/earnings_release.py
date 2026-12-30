@@ -265,6 +265,11 @@ def parse_release(html: str, company: dict, url: str, filed: str, *, allow_parti
         if company.get("id") == "micron":
             from universal_parser import _validate_financial_entry
             entry["parserFinancialValidation"] = _validate_financial_entry(entry)
+        if company.get("id") in {"coca-cola", "asml"} and entry.get("periodEnd"):
+            from official_revenue_structures import _coca_cola_quarter_from_period_end
+            quarter = _coca_cola_quarter_from_period_end(entry["periodEnd"]) or quarter
+            entry.update(calendarQuarter=quarter, fiscalYear=quarter[:4], fiscalQuarter=quarter[4:],
+                         fiscalLabel=f"FY{quarter[:4]} {quarter[4:]}")
         result[quarter] = entry
     # A release commonly includes the same quarter last year. Use those actual
     # comparative columns even when the local historical cache has a gap.

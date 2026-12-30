@@ -233,7 +233,7 @@ test('axis clears both unit lines and Amazon only marks the affected revenue ser
       const {svg,history} = ctx.renderRevenueSegmentBarsSvg(snapshot,company,{segmentKey});
       assert.equal(history.focusedSegment?.key ?? null,segmentKey);
       assert.equal(history.taxonomyBreaks.length,Number(affected),segmentKey);
-      assert.equal(svg.includes('data-bar-taxonomy-break="amazon-fy21-q4"'),affected,segmentKey);
+      assert.equal(svg.includes('data-bar-taxonomy-break="amazon-fy20-q3"'),affected,segmentKey);
       const unit = svg.match(/<g data-bar-unit="true"[^>]*>([\s\S]*?)<\/g>/)[1];
       const lines = Array.from(unit.matchAll(/<text [^>]*y="([\d.]+)"/g),m=>Number(m[1]));
       const axisTop = Number(svg.match(/<line [^>]*y1="([\d.]+)"[^>]*data-bar-axis="true"/)[1]);

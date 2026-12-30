@@ -2923,12 +2923,12 @@ function buildAlibabaComparableBarRows(entry, rows = []) {
       ...item,
       valueBn: Number(safeNumber(item?.valueBn).toFixed(3)),
     }))
-    .filter((item) => safeNumber(item?.valueBn) > 0.02);
+    .filter((item) => safeNumber(item?.valueBn) > 0);
   if (!normalizedRows.length) return [];
   const phase = alibabaBarComparablePhase(normalizedRows);
   const comparableKeysByPhase = ALIBABA_BAR_COMPARABLE_KEYS_BY_PHASE[phase] || null;
   if (!comparableKeysByPhase) return [];
-  return ALIBABA_BAR_COMPARABLE_SEGMENTS
+  const comparable = ALIBABA_BAR_COMPARABLE_SEGMENTS
     .map((segment) => {
       const memberKeys = new Set(comparableKeysByPhase[segment.key] || []);
       if (!memberKeys.size) return null;
@@ -2937,7 +2937,7 @@ function buildAlibabaComparableBarRows(entry, rows = []) {
         return memberKeys.has(itemKey);
       });
       const valueBn = matchedRows.reduce((sum, item) => sum + safeNumber(item?.valueBn), 0);
-      if (!(valueBn > 0.02)) return null;
+      if (!(valueBn > 0)) return null;
       const filingDate =
         matchedRows
           .map((item) => item?.filingDate)
@@ -2955,6 +2955,10 @@ function buildAlibabaComparableBarRows(entry, rows = []) {
       };
     })
     .filter(Boolean);
+  const mapped = new Set(Object.values(comparableKeysByPhase).flat());
+  const remaining = normalizedRows.filter(row =>
+    !mapped.has(normalizeLabelKey(row.memberKey || row.key || row.id || row.name)));
+  return [...comparable, ...remaining.map(row => ({ ...row, id: row.memberKey || row.key || row.id || row.name }))];
 }
 
 // Micron switched from legacy end-market BUs to a new BU taxonomy in FY26.

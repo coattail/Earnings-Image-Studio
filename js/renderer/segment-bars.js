@@ -392,7 +392,7 @@ function focusBarSegment(history, key) {
   const segment = history.segmentStats.find(item => item.key === key);
   if (!segment) return history;
   const peak = Math.max(...history.quarters.map(q => safeNumber(q.segmentMap[key])));
-  if (!(peak > 0.005)) return history;
+  if (!(peak > 0)) return history;
   return {
     ...history,
     focusedSegment: segment,
@@ -412,6 +412,41 @@ function barChartTitle(company, segment) {
   const subject = label.startsWith(name) ? label : `${name} · ${label}`;
   if (en) return /revenue$/i.test(label) ? subject : `${subject} Revenue`;
   return `${subject}${/(营收|收入)$/.test(label) ? "趋势" : "营收趋势"}`;
+}
+
+function barChartBasisNotes(company, history) {
+  const en = currentChartLanguage() === "en";
+  const focus = history.focusedSegment?.key;
+  const notes = [];
+  const visible = history.quarters.filter(q => !focus || q.segmentMap[focus] > 0);
+  const hasMode = mode => visible.some(q => q.reconciliationMode === mode);
+  if (history.basis === "recast") {
+    notes.push(["recast", en ? history.basisNoteEn : history.basisNoteZh]);
+  }
+  if (hasMode("official-gross-components")) {
+    notes.push(["gross", en ? "Revenue is shown before client incentives." : "营收按扣除客户激励前的金额列示。"]);
+  }
+  if (!focus && hasMode("segment-total-exceeds-revenue")) {
+    notes.push(["segment-total", en
+      ? "Bars show the sum of segments, which exceeds consolidated revenue in some periods."
+      : "柱高表示分部合计，部分期间的分部合计高于合并营收。"]);
+  }
+  const treatments = visible.map(q => barSegmentTreatment(company, q, focus));
+  if (treatments.some(item => item.bridge)) {
+    notes.push(["bridge", en
+      ? "Some earlier categories are regrouped using the later segment definitions."
+      : "部分历史类别按后续分部口径归并。"]);
+  }
+  const derived = treatments.some(item => item.derived);
+  if (derived || ((!focus || focus === "unclassified") && hasMode("unclassified-difference"))) {
+    notes.push(["residual", en
+      ? "Some amounts are calculated by subtracting disclosed components from consolidated revenue."
+      : "部分金额由合并营收减去已披露分项计算得出。"]);
+  }
+  if (history.convertedQuarterCount > 0) {
+    notes.push(["fx", en ? "Converted to USD by filing-date FX rates." : "已按申报日汇率折算为美元。"]);
+  }
+  return notes;
 }
 
 function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
@@ -452,7 +487,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   const axisText = "#145B8E";
   const unitSpec = barChartUnitSpec(history);
   const unitLines = barAxisUnitLines(history);
-  const hasConvertedCurrency = history.convertedQuarterCount > 0;
+  const notes = barChartBasisNotes(company, history);
   const barCount = history.quarters.length;
   const plotLeft = 94;
   const plotRight = width - 38;
@@ -567,7 +602,12 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   const legendLineHeight = Math.round(legendFontSize * 1.12);
   const legendTotalHeight = legendRows.length * legendLineHeight + Math.max(0, legendRows.length - 1) * legendRowGap;
 
-  const baselineY = 1166;
+  // Reserve a line per note below the rotated ticks and both taxonomy label rows.
+  const noteLineHeight = 30;
+  const firstNoteY = height - 24 - (notes.length - 1) * noteLineHeight;
+  const baselineY = notes.length
+    ? Math.min(1166, firstNoteY - (history.taxonomyBreaks?.length ? 186 : 110))
+    : 1166;
   const chartTop = legendTop + legendTotalHeight + 18;
   const defaultBarGap = barCount >= 28 ? 7 : barCount >= 22 ? 9 : 11;
   let barWidth = Math.floor((plotRight - plotLeft - defaultBarGap * Math.max(barCount - 1, 0)) / Math.max(barCount, 1));
@@ -730,9 +770,6 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
       return Math.max(startY, candidateY);
     }, chartTop + 6);
   };
-  const fxNoteY = hasConvertedCurrency ? height - 34 : chartTop - 10;
-  const fxNoteX = hasConvertedCurrency ? 38 : plotLeft;
-  const fxNoteFontSize = hasConvertedCurrency ? 20 : 18;
   const taxonomyBreakAnnotations = (() => {
     const breaks = Array.isArray(history?.taxonomyBreaks) ? history.taxonomyBreaks.slice(0, 4) : [];
     if (!breaks.length) return "";
@@ -740,10 +777,8 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
     const labelHeight = labelFontSize + 18;
     const placedLabels = [];
     const rowLabelYs = [baselineY + 106, baselineY + 144];
-    const bottomNoteSafeRight = hasConvertedCurrency ? fxNoteX + approximateTextWidth(
-      currentChartLanguage() === "en" ? "Converted to USD by filing-date FX rates." : "已按申报日汇率折算为美元。",
-      fxNoteFontSize
-    ) + 26 : plotLeft + 10;
+    const fxNote = notes.find(([kind]) => kind === "fx");
+    const safeLeft = fxNote ? plotLeft + approximateTextWidth(fxNote[1], 20) + 26 : plotLeft;
     return breaks
       .map((item) => {
         const breakIndex = Number.isInteger(item?.quarterIndex)
@@ -753,7 +788,7 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
         const markerX = barStartX + breakIndex * (barWidth + barGap) - Math.max(4, barGap / 2);
         const label = currentChartLanguage() === "en" ? item.labelEn || `${item.label || item.quarterKey} taxonomy change` : item.labelZh || `${item.label || item.quarterKey} 起分部口径调整`;
         const labelWidth = approximateTextWidth(label, labelFontSize) + 28;
-        const preferredX = Math.max(markerX + 8, bottomNoteSafeRight);
+        const preferredX = Math.max(markerX + 8, safeLeft);
         let bestPlacement = null;
         rowLabelYs.forEach((labelY, rowIndex) => {
           const labelX = clamp(preferredX, plotLeft + 10, plotRight - labelWidth - 6);
@@ -827,13 +862,6 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
           <text x="${unitLabelX}" y="${unitTopY}">${escapeHtml(unitLines.line1)}</text>
           <text x="${unitLabelX}" y="${unitBottomY}">${escapeHtml(unitLines.line2)}</text>
         </g>
-        ${
-          hasConvertedCurrency
-            ? `<text x="${fxNoteX}" y="${fxNoteY.toFixed(2)}" text-anchor="start" font-size="${fxNoteFontSize}" fill="#7B8490">${
-                currentChartLanguage() === "en" ? "Converted to USD by filing-date FX rates." : "已按申报日汇率折算为美元。"
-              }</text>`
-            : ""
-        }
   `;
 
   legendRows.forEach((row, rowIndex) => {
@@ -881,11 +909,11 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   svg += `<g data-bar-series="true" data-bar-plot-top="${chartTop.toFixed(2)}" data-bar-scale-max="${scaleMaxRevenueBn.toFixed(3)}">`;
   history.quarters.forEach((quarter, quarterIndex) => {
     const x = barStartX + quarterIndex * (barWidth + barGap);
-    const activeKeys = history.stackOrder.filter((segmentKey) => safeNumber(quarter.segmentMap?.[segmentKey]) > 0.005);
+    const activeKeys = history.stackOrder.filter((segmentKey) => safeNumber(quarter.segmentMap?.[segmentKey]) > 0);
     let cursorBottom = baselineY;
     activeKeys.forEach((segmentKey, segmentIndex) => {
       const valueBn = safeNumber(quarter.segmentMap?.[segmentKey]);
-      const heightValue = Math.max(valueBn * valueScale, 1.2);
+      const heightValue = valueBn * valueScale;
       const y = cursorBottom - heightValue;
       const isBottom = segmentIndex === 0;
       const isTop = segmentIndex === activeKeys.length - 1;
@@ -935,9 +963,9 @@ function renderRevenueSegmentBarsSvg(snapshot, company, options = {}) {
   });
   svg += `</g>`;
 
-  if (history.basis === "recast") {
-    svg += `<text data-bar-basis-note="recast" x="${plotLeft}" y="${height - 24}" font-size="18" fill="${mutedText}">${escapeHtml(currentChartLanguage() === "en" ? history.basisNoteEn : history.basisNoteZh)}</text>`;
-  }
+  notes.forEach(([kind, text], index) => {
+    svg += `<text data-bar-basis-note="${kind}" x="${plotLeft}" y="${firstNoteY + index * noteLineHeight}" font-size="20" fill="${mutedText}">${escapeHtml(text)}</text>`;
+  });
   svg += "</g></svg>";
   return {
     svg,

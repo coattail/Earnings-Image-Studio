@@ -148,6 +148,18 @@ def calendar_quarter_from_date(value: str) -> str:
     return f"{year}Q{((month - 1) // 3) + 1}"
 
 
+def filing_quarter(company: dict, period_end: str) -> str:
+    # These calendar-year issuers close on weekdays near the quarter end.
+    # Use the same key as the revenue table, including early April/July/October.
+    if company.get("id") in {"coca-cola", "asml"}:
+        from official_revenue_structures import _coca_cola_quarter_from_period_end
+        try:
+            return _coca_cola_quarter_from_period_end(period_end) or ""
+        except (TypeError, ValueError):
+            return ""
+    return calendar_quarter_from_date(period_end)
+
+
 def latest_remote_sec_filing(company: dict[str, Any]) -> dict[str, str] | None:
     cik = _resolve_cik(str(company.get("ticker") or ""), refresh=False)
     if cik is None:
@@ -184,7 +196,7 @@ def latest_remote_sec_filing(company: dict[str, Any]) -> dict[str, str] | None:
         "accession": accession,
         "form": form,
         "reportDate": report_date,
-        "quarter": calendar_quarter_from_date(report_date),
+        "quarter": filing_quarter(company, report_date),
     }
 
 

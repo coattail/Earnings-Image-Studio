@@ -127,7 +127,9 @@ function nodeRect(svg, nodeId) {
 test("PLTR bar chart keeps government and commercial in stable comparable buckets", () => {
   const { history } = renderPltr(loadRuntime());
 
-  assert.deepEqual(Array.from(history.segmentStats, (item) => item.key), ["governmentoperating", "commercial"]);
+  assert.deepEqual(Array.from(history.segmentStats, (item) => item.key), ["governmentoperating", "commercial", "reportedrevenue"]);
+  assert.deepEqual(Array.from(history.quarters.filter(q => q.wasReportedOnlyRaw), q => q.quarterKey), ["2019Q1", "2019Q2"]);
+  for (const q of history.quarters.slice(2)) assert.deepEqual(Object.keys(q.segmentMap).sort(), ["commercial", "governmentoperating"]);
   assert.deepEqual(Array.from(history.quarters.at(-1).segmentRows, (item) => item.key), ["governmentoperating", "commercial"]);
 });
 

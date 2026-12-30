@@ -66,8 +66,16 @@ except ModuleNotFoundError as exc:
 
 try:
     from scripts.revenue_growth import enrich_growth_rows, complete_company_revenue_growth
+    from scripts.historical_revenue import (
+        BERKSHIRE_FY2026_Q1_REPORT_URL, BERKSHIRE_REVENUE_SEGMENT_LABELS,
+        berkshire_report_segments, repair_historical_revenue,
+    )
 except ModuleNotFoundError:
     from revenue_growth import enrich_growth_rows, complete_company_revenue_growth
+    from historical_revenue import (
+        BERKSHIRE_FY2026_Q1_REPORT_URL, BERKSHIRE_REVENUE_SEGMENT_LABELS,
+        berkshire_report_segments, repair_historical_revenue,
+    )
 
 
 try:
@@ -874,7 +882,8 @@ def dedupe_revenue_segment_rows(company_id: str, rows: list[dict[str, Any]]) -> 
         prefer_row = row_filing > existing_filing or (row_filing == existing_filing and row_value > existing_value)
         merged = dict(row if prefer_row else existing)
         merged["memberKey"] = canonical_key
-        merged["valueBn"] = max(existing_value, row_value)
+        # A subsequent comparative filing can revise the amount down. Keep
+        # the value and its filing metadata together.
         if not merged.get("nameZh"):
             merged["nameZh"] = row.get("nameZh") or existing.get("nameZh")
         deduped[canonical_key] = merged
@@ -890,17 +899,6 @@ BERKSHIRE_REVENUE_SEGMENT_ORDER = {
     "berkshirehathawayenergycompany": 5,
     "serviceretailbusinesses": 6,
 }
-
-BERKSHIRE_REVENUE_SEGMENT_LABELS = {
-    "insurancecorporateother": ("Insurance, Corporate & Other", "保险、企业及其他"),
-    "pilottravelcentersllc": ("Pilot Travel Centers", "Pilot 旅行中心"),
-    "mclanecompany": ("McLane Company", "麦克莱恩公司"),
-    "manufacturingbusinesses": ("Manufacturing businesses", "制造业务"),
-    "burlingtonnorthernsantafecorporation": ("BNSF Railway", "伯灵顿北方圣太菲铁路"),
-    "berkshirehathawayenergycompany": ("Berkshire Hathaway Energy", "伯克希尔哈撒韦能源"),
-    "serviceretailbusinesses": ("Service & Retail businesses", "服务与零售业务"),
-}
-
 
 def _sort_berkshire_revenue_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(
@@ -939,41 +937,6 @@ def _normalize_berkshire_segment_rows(rows: Any) -> list[dict[str, Any]]:
     return _sort_berkshire_revenue_rows(dedupe_revenue_segment_rows("berkshire", normalized))
 
 
-def _berkshire_neighbor_average_value(
-    financials: dict[str, Any],
-    quarter_key: str,
-    member_key: str,
-) -> float | None:
-    match = re.fullmatch(r"(\d{4})Q([1-4])", str(quarter_key or ""))
-    if not match:
-        return None
-    year = int(match.group(1))
-    quarter = int(match.group(2))
-    neighbor_keys = []
-    if quarter > 1:
-        neighbor_keys.append(f"{year}Q{quarter - 1}")
-    if quarter < 4:
-        neighbor_keys.append(f"{year}Q{quarter + 1}")
-    values: list[float] = []
-    for neighbor_key in neighbor_keys:
-        neighbor_entry = financials.get(neighbor_key)
-        rows = neighbor_entry.get("officialRevenueSegments") if isinstance(neighbor_entry, dict) else []
-        if not isinstance(rows, list):
-            continue
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            key = canonical_revenue_segment_member_key("berkshire", row.get("memberKey"), row.get("name"))
-            if key != member_key:
-                continue
-            value = _safe_float(row.get("valueBn"))
-            if value is not None and value > 0:
-                values.append(value)
-    if not values:
-        return None
-    return round(sum(values) / len(values), 3)
-
-
 def apply_berkshire_display_normalizations(payload: dict[str, Any]) -> dict[str, Any]:
     financials = payload.get("financials")
     if not isinstance(financials, dict):
@@ -989,41 +952,18 @@ def apply_berkshire_display_normalizations(payload: dict[str, Any]) -> dict[str,
         rows = _normalize_berkshire_segment_rows(entry.get("officialRevenueSegments"))
         if not rows:
             continue
-        revenue_bn = _safe_float(entry.get("revenueBn"))
-        for row in rows:
-            key = str(row.get("memberKey") or "")
-            value = _safe_float(row.get("valueBn"))
-            if key != "pilottravelcentersllc" or value is None or revenue_bn is None or revenue_bn <= 0:
-                continue
-            if value / revenue_bn <= 0.35:
-                continue
-            replacement = _berkshire_neighbor_average_value(financials, str(quarter_key), key)
-            if replacement is None or replacement <= 0:
-                continue
-            row["valueBn"] = replacement
-            row["qoqPct"] = None
-            row["yoyPct"] = None
-            row["mixPct"] = round(replacement / revenue_bn * 100, 1)
-            row["mixYoyDeltaPp"] = None
-            notes = list(row.get("validationNotes") or [])
-            if "berkshire-quarterized-from-neighbor-average" not in notes:
-                notes.append("berkshire-quarterized-from-neighbor-average")
-            row["validationNotes"] = notes
-            quality_flags = entry.get("qualityFlags")
-            if not isinstance(quality_flags, list):
-                quality_flags = []
-            if "berkshire-quarterized-segment-outlier" not in quality_flags:
-                quality_flags.append("berkshire-quarterized-segment-outlier")
-            entry["qualityFlags"] = quality_flags
-        rows = _sort_berkshire_revenue_rows(rows)
         entry["officialRevenueSegments"] = rows
-        structure_payload = history_quarters.get(quarter_key)
-        if isinstance(structure_payload, dict):
-            structure_payload["segments"] = deepcopy(rows)
-            structure_payload["style"] = structure_payload.get("style") or "berkshire-operating-businesses"
         entry["officialRevenueStyle"] = entry.get("officialRevenueStyle") or "berkshire-operating-businesses"
 
+    repair_historical_revenue(payload)
     enrich_growth_rows(financials, "officialRevenueSegments")
+    for quarter_key, entry in financials.items():
+        if not isinstance(entry, dict) or "officialRevenueSegments" not in entry:
+            continue
+        structure_payload = history_quarters.get(quarter_key)
+        if isinstance(structure_payload, dict):
+            structure_payload["segments"] = deepcopy(entry["officialRevenueSegments"])
+            structure_payload["style"] = structure_payload.get("style") or "berkshire-operating-businesses"
     return payload
 
 
@@ -1695,169 +1635,6 @@ RESIDUAL_INFERENCE_ALLOWED_MISSING_KEYS = {
 }
 
 
-def infer_missing_revenue_segments_from_residuals(company_id: str, financials: dict[str, Any]) -> None:
-    if not isinstance(financials, dict) or not financials:
-        return
-
-    ordered_quarters = sorted(financials.keys(), key=parse_period)
-    snapshots: list[dict[str, Any]] = []
-
-    for quarter in ordered_quarters:
-        entry = financials.get(quarter)
-        if not isinstance(entry, dict):
-            continue
-        revenue_bn = _safe_float(entry.get("revenueBn"))
-        if revenue_bn is None or revenue_bn <= 0:
-            continue
-        rows = entry.get("officialRevenueSegments")
-        if not isinstance(rows, list) or len(rows) < 2:
-            continue
-        normalized_rows: list[dict[str, Any]] = []
-        value_by_key: dict[str, float] = {}
-        row_by_key: dict[str, dict[str, Any]] = {}
-        for raw_row in rows:
-            if not isinstance(raw_row, dict):
-                continue
-            key = canonical_revenue_segment_member_key(company_id, raw_row.get("memberKey"), raw_row.get("name"))
-            value_bn = _safe_float(raw_row.get("valueBn"))
-            if not key or value_bn is None or value_bn <= 0:
-                continue
-            row = dict(raw_row)
-            row["memberKey"] = key
-            normalized_rows.append(row)
-            value_by_key[key] = max(value_by_key.get(key, 0.0), value_bn)
-            row_by_key[key] = row
-        if len(value_by_key) < 2:
-            continue
-        segment_sum = round(sum(value_by_key.values()), 3)
-        if segment_sum <= 0:
-            continue
-        snapshots.append(
-            {
-                "quarter": quarter,
-                "entry": entry,
-                "revenueBn": float(revenue_bn),
-                "segmentSumBn": float(segment_sum),
-                "coverageRatio": float(segment_sum / revenue_bn),
-                "keys": set(value_by_key.keys()),
-                "valueByKey": value_by_key,
-                "rowByKey": row_by_key,
-            }
-        )
-
-    if len(snapshots) < 3:
-        return
-
-    template_key_support_count: dict[str, int] = {}
-    for snapshot in snapshots:
-        template_coverage = float(snapshot["coverageRatio"])
-        if template_coverage < 0.82 or template_coverage > 1.22:
-            continue
-        for key in snapshot["keys"]:
-            template_key_support_count[key] = template_key_support_count.get(key, 0) + 1
-
-    for snapshot in snapshots:
-        coverage = float(snapshot["coverageRatio"])
-        if coverage >= 0.72:
-            continue
-        current_keys: set[str] = snapshot["keys"]
-        if len(current_keys) < 2:
-            continue
-        revenue_bn = float(snapshot["revenueBn"])
-        segment_sum_bn = float(snapshot["segmentSumBn"])
-        residual_bn = round(revenue_bn - segment_sum_bn, 3)
-        if residual_bn <= max(0.2, revenue_bn * 0.1):
-            continue
-        residual_share = residual_bn / revenue_bn if revenue_bn > 0 else 0
-        if residual_share < 0.25 or residual_share > 0.92:
-            continue
-
-        best_candidate: dict[str, Any] | None = None
-        for template in snapshots:
-            if template is snapshot:
-                continue
-            template_coverage = float(template["coverageRatio"])
-            if template_coverage < 0.82 or template_coverage > 1.22:
-                continue
-            template_keys: set[str] = template["keys"]
-            if not current_keys.issubset(template_keys):
-                continue
-            missing_keys = template_keys - current_keys
-            if len(missing_keys) != 1:
-                continue
-            missing_key = next(iter(missing_keys))
-            if missing_key not in RESIDUAL_INFERENCE_ALLOWED_MISSING_KEYS:
-                continue
-            if template_key_support_count.get(missing_key, 0) < 2:
-                continue
-            missing_value_bn = float(template["valueByKey"].get(missing_key) or 0)
-            if missing_value_bn <= 0:
-                continue
-            template_sum_bn = float(template["segmentSumBn"])
-            if template_sum_bn <= 0:
-                continue
-            missing_template_share = missing_value_bn / template_sum_bn
-            if missing_template_share < 0.12:
-                continue
-            residual_to_template_ratio = residual_share / max(missing_template_share, 1e-6)
-            if residual_to_template_ratio < 0.45 or residual_to_template_ratio > 2.4:
-                continue
-            distance = quarter_distance(str(snapshot["quarter"]), str(template["quarter"]))
-            distance_score = float(distance if distance is not None else 99)
-            score = distance_score * 10 + abs(1 - residual_to_template_ratio) * 6 + abs(template_coverage - 1) * 5
-            if best_candidate is None or score < float(best_candidate["score"]):
-                best_candidate = {
-                    "score": score,
-                    "missingKey": missing_key,
-                    "templateQuarter": template["quarter"],
-                    "templateRow": template["rowByKey"].get(missing_key),
-                }
-
-        if best_candidate is None:
-            continue
-
-        template_row = best_candidate.get("templateRow")
-        if not isinstance(template_row, dict):
-            continue
-        missing_key = str(best_candidate.get("missingKey") or "")
-        if not missing_key:
-            continue
-        entry = snapshot["entry"]
-        current_rows = entry.get("officialRevenueSegments")
-        if not isinstance(current_rows, list):
-            continue
-        if any(canonical_revenue_segment_member_key(company_id, row.get("memberKey"), row.get("name")) == missing_key for row in current_rows if isinstance(row, dict)):
-            continue
-
-        inferred_row = {
-            "name": template_row.get("name"),
-            "nameZh": template_row.get("nameZh"),
-            "memberKey": missing_key,
-            "valueBn": round(residual_bn, 3),
-            "yoyPct": None,
-            "qoqPct": None,
-            "mixPct": round(residual_share * 100, 1),
-            "mixYoyDeltaPp": None,
-            "sourceUrl": template_row.get("sourceUrl"),
-            "sourceForm": template_row.get("sourceForm"),
-            "filingDate": template_row.get("filingDate") or entry.get("statementFilingDate"),
-            "supportLines": template_row.get("supportLines"),
-            "supportLinesZh": template_row.get("supportLinesZh"),
-            "metricMode": "flow",
-            "syntheticResidual": True,
-            "inferredFromTemplateQuarter": best_candidate.get("templateQuarter"),
-            "validationEligible": False,
-            "validationNotes": ["inferred-missing-segment-from-residual"],
-        }
-        entry["officialRevenueSegments"] = dedupe_revenue_segment_rows(company_id, [*current_rows, inferred_row])
-        quality_flags = entry.get("qualityFlags")
-        if not isinstance(quality_flags, list):
-            quality_flags = []
-        if "inferred-missing-segment-from-residual" not in quality_flags:
-            quality_flags.append("inferred-missing-segment-from-residual")
-        entry["qualityFlags"] = quality_flags
-
-
 def _build_parser_validation_summary(payload: dict[str, Any]) -> dict[str, Any]:
     financials = payload.get("financials") if isinstance(payload.get("financials"), dict) else {}
     ordered_quarters = sorted(financials.keys(), key=parse_period)
@@ -2130,6 +1907,12 @@ def normalize_revenue_outliers_after_segment_refresh(
         if 0.7 <= relative_ratio <= 1.45:
             continue
         if baseline_segment_sum <= 0 or not (0.3 <= segment_sum_bn / baseline_segment_sum <= 3.2):
+            continue
+        cost = _safe_float(entry.get("costOfRevenueBn"))
+        gross = _safe_float(entry.get("grossProfitBn"))
+        # Mixed segment hierarchies can double-count revenue even when the
+        # underlying consolidated statement already balances exactly.
+        if cost is not None and gross is not None and abs(cost + gross - revenue_bn) <= 0.002:
             continue
         entry["revenueBn"] = round(segment_sum_bn, 3)
         quality_flags = entry.get("qualityFlags")
@@ -2789,6 +2572,7 @@ def finalize_company_payload(
     payload["statementPresets"] = presets
     apply_micron_official_business_unit_restatements(payload)
     sync_revenue_structure_history_into_financial_entries(payload, company)
+    repair_historical_revenue(payload)
     preserve_previous_quarter_sankey_structure(payload)
     # Source discovery can create a future structure-only placeholder. It must
     # not become the latest financial quarter before any actuals are available.
@@ -3523,40 +3307,6 @@ def supplement_apple_earnings_release_financials(company_payload: dict[str, Any]
 
 
 BERKSHIRE_FY2026_Q1_RELEASE_URL = "https://www.berkshirehathaway.com/news/may0226.pdf"
-BERKSHIRE_FY2026_Q1_REPORT_URL = "https://www.berkshirehathaway.com/qtrly/1stqtr26.pdf"
-
-
-def _berkshire_release_row(
-    name: str,
-    name_zh: str,
-    member_key: str,
-    value_bn: float,
-    *,
-    yoy_pct: float | None = None,
-) -> dict[str, Any]:
-    return {
-        "name": name,
-        "nameZh": name_zh,
-        "memberKey": member_key,
-        "valueBn": value_bn,
-        "yoyPct": yoy_pct,
-        "qoqPct": None,
-        "suppressQoQGrowth": True,
-        "mixPct": None,
-        "mixYoyDeltaPp": None,
-        "sourceUrl": BERKSHIRE_FY2026_Q1_REPORT_URL,
-        "sourceForm": "FY2026 Q1 Form 10-Q",
-        "filingDate": "2026-05-02",
-        "supportLines": None,
-        "supportLinesZh": None,
-        "metricMode": None,
-        "validationEligible": False,
-        "validationNotes": [
-            "operating-business-bucket-disclosure",
-            "berkshire-stable-operating-business-taxonomy",
-            "berkshire-fy2026-q1-official-report-supplement",
-        ],
-    }
 
 
 def supplement_berkshire_earnings_release_financials(company_payload: dict[str, Any]) -> dict[str, Any]:
@@ -3566,15 +3316,7 @@ def supplement_berkshire_earnings_release_financials(company_payload: dict[str, 
     if not isinstance(financials, dict):
         return company_payload
 
-    segments = [
-        _berkshire_release_row("Insurance, Corporate & Other", "保险、企业及其他", "insurancecorporateother", 26.178, yoy_pct=0.14),
-        _berkshire_release_row("Pilot Travel Centers", "Pilot 旅行中心", "pilottravelcentersllc", 11.245, yoy_pct=7.81),
-        _berkshire_release_row("McLane Company", "麦克莱恩公司", "mclanecompany", 11.936, yoy_pct=-1.96),
-        _berkshire_release_row("Manufacturing businesses", "制造业务", "manufacturingbusinesses", 20.672, yoy_pct=10.16),
-        _berkshire_release_row("BNSF Railway", "伯灵顿北方圣太菲铁路", "burlingtonnorthernsantafecorporation", 5.994, yoy_pct=4.79),
-        _berkshire_release_row("Berkshire Hathaway Energy", "伯克希尔哈撒韦能源", "berkshirehathawayenergycompany", 6.661, yoy_pct=4.80),
-        _berkshire_release_row("Service & Retail businesses", "服务与零售业务", "serviceretailbusinesses", 10.989, yoy_pct=8.40),
-    ]
+    segments = berkshire_report_segments()
 
     financials["2026Q1"] = {
         "calendarQuarter": "2026Q1",
@@ -4038,6 +3780,16 @@ def apply_revenue_structure_history(
         elif payload.get("displayRevenueBn") and entry.get("revenueBn"):
             entry["displayScaleFactor"] = round(float(payload["displayRevenueBn"]) / float(entry["revenueBn"]), 6)
 
+    # Reconcile known restatements before a mixed segment sum can displace a
+    # consolidated total. The finalization pass also covers cached builds.
+    company_payload["officialRevenueStructureHistory"] = {
+        "source": history.get("source"),
+        "quarters": deepcopy(history.get("quarters", {})),
+        "filingsUsed": history.get("filingsUsed", []),
+        "errors": history.get("errors", []),
+    }
+    if company_payload.get("id") in {"caterpillar", "amazon", "tencent"}:
+        repair_historical_revenue(company_payload)
     normalize_revenue_outliers_after_segment_refresh(financials, history.get("source"))
     normalize_q4_annualized_outliers(financials)
     for quarter_key, entry in financials.items():
@@ -4046,24 +3798,14 @@ def apply_revenue_structure_history(
         rows = entry.get("officialRevenueSegments")
         if isinstance(rows, list) and rows:
             entry["officialRevenueSegments"] = dedupe_revenue_segment_rows(company["id"], rows)
-    infer_missing_revenue_segments_from_residuals(company["id"], financials)
-    for quarter_key, entry in financials.items():
-        if not isinstance(entry, dict):
-            continue
-        rows = entry.get("officialRevenueSegments")
-        if isinstance(rows, list) and rows:
-            entry["officialRevenueSegments"] = dedupe_revenue_segment_rows(company["id"], rows)
+    # A neighbouring disclosure cannot identify this period's residual.
+    # The chart reports an unassigned difference unless the issuer-specific
+    # repair has a documented exhaustive partition for this period.
     enrich_growth_rows(financials, "officialRevenueSegments")
     enrich_growth_rows(financials, "officialRevenueDetailGroups")
     recompute_revenue_growth_metrics(financials)
     company_payload["quarters"] = sorted(financials.keys(), key=parse_period)
 
-    company_payload["officialRevenueStructureHistory"] = {
-        "source": history.get("source"),
-        "quarters": history.get("quarters", {}),
-        "filingsUsed": history.get("filingsUsed", []),
-        "errors": history.get("errors", []),
-    }
     return company_payload
 
 
@@ -4200,6 +3942,7 @@ def main() -> int:
                 continue
         payload = preserve_existing_company_history(payload, existing_companies_by_id.get(str(company["id"])))
         if getattr(args, "cache_supplement_only", False):
+            repair_historical_revenue(payload)
             financials = payload.get("financials")
             if isinstance(financials, dict):
                 payload["quarters"] = sorted(financials.keys(), key=parse_period)

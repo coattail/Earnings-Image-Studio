@@ -121,9 +121,9 @@ class BarHistoryWindowCountTests(unittest.TestCase):
                 summary = render_bar_summary(company, f"{company_id}-extended-window")
                 self.assertEqual(summary["outputs"]["bars"]["quarterCount"], len(company["quarters"]))
 
-    def test_byd_latest_bar_window_uses_all_available_quarters(self) -> None:
+    def test_byd_latest_bar_window_uses_only_classified_periods(self) -> None:
         company = load_dataset_company("byd")
-        expected_quarter_count = min(30, len(company.get("quarters") or []))
+        expected_quarter_count = sum(bool(e.get("officialRevenueSegments")) for e in company["financials"].values())
         summary = render_bar_summary(company, "byd-window")
 
         self.assertEqual(summary["outputs"]["bars"]["quarterCount"], expected_quarter_count)
@@ -205,11 +205,11 @@ class BarHistoryWindowCountTests(unittest.TestCase):
         self.assertIn('data-bar-taxonomy-break="alibaba-fy27"', svg_markup)
         self.assertIn("Q1 FY27 起分部口径调整", svg_markup)
 
-    def test_amazon_bar_history_marks_q4_fy21_taxonomy_break(self) -> None:
+    def test_amazon_bar_history_marks_first_restated_advertising_period(self) -> None:
         svg_markup = render_bar_svg(load_dataset_company("amazon"), "amazon-bar-taxonomy-break", "2026Q1")
 
-        self.assertIn('data-bar-taxonomy-break="amazon-fy21-q4"', svg_markup)
-        self.assertIn("Q4 FY21 起分部口径调整", svg_markup)
+        self.assertIn('data-bar-taxonomy-break="amazon-fy20-q3"', svg_markup)
+        self.assertIn("Q3 FY20 起按官方重列拆分广告收入", svg_markup)
 
     def test_amd_bar_history_marks_segment_taxonomy_break(self) -> None:
         svg_markup = render_bar_svg(load_dataset_company("amd"), "amd-bar-taxonomy-break", "2026Q1")

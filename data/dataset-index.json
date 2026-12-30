@@ -2466,10 +2466,10 @@
             "overallConfidenceScore": 0.9635,
             "financialConfidenceScore": 0.9438,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 23,
+            "revenueSegmentChecks": 35,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 12,
-            "detailGroupChecks": 23,
+            "revenueSegmentSkippedChecks": 0,
+            "detailGroupChecks": 35,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
             "opexChecks": 7,
@@ -3294,9 +3294,9 @@
             "overallConfidenceScore": 0.9635,
             "financialConfidenceScore": 0.9438,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 3,
+            "revenueSegmentChecks": 6,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 32,
+            "revenueSegmentSkippedChecks": 29,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
@@ -5810,12 +5810,12 @@
             "overallConfidenceScore": 1.0,
             "financialConfidenceScore": 1.0,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 0,
+            "revenueSegmentChecks": 4,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 35,
+            "revenueSegmentSkippedChecks": 31,
             "detailGroupChecks": 16,
             "detailGroupMismatchCount": 0,
-            "detailGroupSkippedChecks": 7,
+            "detailGroupSkippedChecks": 0,
             "opexChecks": 3,
             "opexSkippedChecks": 0,
             "opexOverflowMismatchCount": 0,
@@ -6097,14 +6097,14 @@
           "2026Q3": {
             "segments": [
               {
-                "name": "Auto",
-                "nameZh": "汽车业务",
-                "memberKey": "auto",
-                "valueBn": 20.56,
-                "yoyPct": -3.04,
-                "qoqPct": 0.21,
-                "mixPct": 73.3,
-                "mixYoyDeltaPp": null,
+                "name": "Services",
+                "nameZh": null,
+                "memberKey": "services",
+                "valueBn": 4.605,
+                "yoyPct": 32.52,
+                "qoqPct": 0.52,
+                "mixPct": 16.4,
+                "mixYoyDeltaPp": 4.1,
                 "sourceUrl": "https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q3-2026-Update.pdf",
                 "sourceForm": "QuarterlyResultsPDF",
                 "filingDate": "2026-10-21",
@@ -6118,13 +6118,13 @@
               },
               {
                 "name": "Energy generation & storage",
-                "nameZh": "储能与发电",
+                "nameZh": null,
                 "memberKey": "energygenerationstorage",
                 "valueBn": 2.881,
                 "yoyPct": -15.64,
                 "qoqPct": -8.22,
                 "mixPct": 10.3,
-                "mixYoyDeltaPp": null,
+                "mixYoyDeltaPp": -1.9,
                 "sourceUrl": "https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q3-2026-Update.pdf",
                 "sourceForm": "QuarterlyResultsPDF",
                 "filingDate": "2026-10-21",
@@ -6137,14 +6137,14 @@
                 ]
               },
               {
-                "name": "Services and other",
-                "nameZh": "服务及其他",
-                "memberKey": "services",
-                "valueBn": 4.605,
-                "yoyPct": 32.52,
-                "qoqPct": 0.52,
-                "mixPct": 16.4,
-                "mixYoyDeltaPp": null,
+                "name": "Auto",
+                "nameZh": null,
+                "memberKey": "auto",
+                "valueBn": 20.56,
+                "yoyPct": -3.04,
+                "qoqPct": 0.21,
+                "mixPct": 73.3,
+                "mixYoyDeltaPp": -2.2,
                 "sourceUrl": "https://assets-ir.tesla.com/tesla-contents/IR/TSLA-Q3-2026-Update.pdf",
                 "sourceForm": "QuarterlyResultsPDF",
                 "filingDate": "2026-10-21",
@@ -6838,7 +6838,7 @@
           "latestQuarterHasExpenseClassification": true,
           "latestRevenueClassificationQuarter": "2026Q3",
           "latestExpenseClassificationQuarter": "2026Q3",
-          "latestStructureHistoryQuarter": "2026Q2",
+          "latestStructureHistoryQuarter": "2026Q3",
           "revenueClassificationQuarterCount": 35,
           "expenseClassificationQuarterCount": 1,
           "revenueClassificationCoverageRatio": 1.0,
@@ -6882,30 +6882,21 @@
           },
           "validation": {
             "version": "parser-validation-v1",
-            "status": "medium",
-            "overallConfidenceScore": 0.7616,
+            "status": "high",
+            "overallConfidenceScore": 0.9171,
             "financialConfidenceScore": 0.8725,
-            "structuralConfidenceScore": 0.5556,
-            "revenueSegmentChecks": 9,
-            "revenueSegmentMismatchCount": 8,
-            "revenueSegmentSkippedChecks": 26,
+            "structuralConfidenceScore": 1.0,
+            "revenueSegmentChecks": 35,
+            "revenueSegmentMismatchCount": 0,
+            "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
             "opexChecks": 1,
             "opexSkippedChecks": 0,
             "opexOverflowMismatchCount": 0,
-            "warningCount": 8,
-            "warnings": [
-              "2018Q4: revenue segments sum to 1.522Bn vs revenue 6.439Bn.",
-              "2019Q4: revenue segments sum to 2.071Bn vs revenue 6.114Bn.",
-              "2020Q4: revenue segments sum to 2.847Bn vs revenue 7.44Bn.",
-              "2021Q4: revenue segments sum to 3.28Bn vs revenue 8.0Bn.",
-              "2022Q4: revenue segments sum to 2.638Bn vs revenue 7.302Bn.",
-              "2023Q4: revenue segments sum to 4.747Bn vs revenue 9.353Bn.",
-              "2024Q4: revenue segments sum to 7.781Bn vs revenue 13.533Bn.",
-              "2025Q4: revenue segments sum to 6.164Bn vs revenue 19.292Bn."
-            ]
+            "warningCount": 0,
+            "warnings": []
           }
         }
       },
@@ -7002,58 +6993,68 @@
           "officialRevenueSegments": [
             {
               "name": "Cardiometabolic Health",
-              "nameZh": null,
+              "nameZh": "心血管与代谢健康",
               "memberKey": "cardiometabolichealth",
               "valueBn": 19.764,
               "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 81.0,
-              "qoqPct": 7.69
+              "qoqPct": 7.69,
+              "yoyPct": 49.98,
+              "mixYoyDeltaPp": 6.1
             },
             {
               "name": "Oncology",
-              "nameZh": null,
+              "nameZh": "肿瘤",
               "memberKey": "oncology",
               "valueBn": 2.6,
               "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 10.7,
-              "qoqPct": 1.17
+              "qoqPct": 1.17,
+              "yoyPct": 7.97,
+              "mixYoyDeltaPp": -3.0
             },
             {
               "name": "Immunology",
-              "nameZh": null,
+              "nameZh": "免疫",
               "memberKey": "immunology",
               "valueBn": 1.435,
               "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 5.9,
-              "qoqPct": 1.27
+              "qoqPct": 1.27,
+              "yoyPct": 5.36,
+              "mixYoyDeltaPp": -1.9
             },
             {
               "name": "Neuroscience",
-              "nameZh": null,
+              "nameZh": "神经科学",
               "memberKey": "neuroscience",
               "valueBn": 0.444,
               "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 1.8,
-              "qoqPct": 3.5
+              "qoqPct": 3.5,
+              "yoyPct": 40.51,
+              "mixYoyDeltaPp": 0.0
             },
             {
-              "name": "Product & Service Other",
-              "nameZh": null,
+              "name": "Other",
+              "nameZh": "其他产品与服务",
               "memberKey": "productserviceother",
               "valueBn": 0.154,
               "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 0.6,
-              "qoqPct": -24.88
+              "qoqPct": -24.88,
+              "yoyPct": -54.3,
+              "mixYoyDeltaPp": -1.3
             }
           ],
           "revenueClassificationSourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
@@ -7065,7 +7066,7 @@
             }
           ],
           "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
-          "officialRevenueTaxonomyChangedFromPriorYear": true,
+          "officialRevenueTaxonomyChangedFromPriorYear": false,
           "sankeyStructureContinuity": {
             "sourceQuarter": "2026Q2",
             "fields": [
@@ -7077,7 +7078,294 @@
         }
       },
       "statementPresets": {},
-      "officialRevenueStructureHistory": {},
+      "officialRevenueStructureHistory": {
+        "source": "official-segment-cache",
+        "quarters": {
+          "2026Q3": {
+            "segments": [
+              {
+                "name": "Cardiometabolic Health",
+                "nameZh": "心血管与代谢健康",
+                "memberKey": "cardiometabolichealth",
+                "valueBn": 19.764,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
+                "filingDate": "2026-10-29",
+                "sourceForm": "official current-period disclosure",
+                "mixPct": 81.0,
+                "qoqPct": 7.69,
+                "yoyPct": 49.98,
+                "mixYoyDeltaPp": 6.1
+              },
+              {
+                "name": "Oncology",
+                "nameZh": "肿瘤",
+                "memberKey": "oncology",
+                "valueBn": 2.6,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
+                "filingDate": "2026-10-29",
+                "sourceForm": "official current-period disclosure",
+                "mixPct": 10.7,
+                "qoqPct": 1.17,
+                "yoyPct": 7.97,
+                "mixYoyDeltaPp": -3.0
+              },
+              {
+                "name": "Immunology",
+                "nameZh": "免疫",
+                "memberKey": "immunology",
+                "valueBn": 1.435,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
+                "filingDate": "2026-10-29",
+                "sourceForm": "official current-period disclosure",
+                "mixPct": 5.9,
+                "qoqPct": 1.27,
+                "yoyPct": 5.36,
+                "mixYoyDeltaPp": -1.9
+              },
+              {
+                "name": "Neuroscience",
+                "nameZh": "神经科学",
+                "memberKey": "neuroscience",
+                "valueBn": 0.444,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
+                "filingDate": "2026-10-29",
+                "sourceForm": "official current-period disclosure",
+                "mixPct": 1.8,
+                "qoqPct": 3.5,
+                "yoyPct": 40.51,
+                "mixYoyDeltaPp": 0.0
+              },
+              {
+                "name": "Other",
+                "nameZh": "其他产品与服务",
+                "memberKey": "productserviceother",
+                "valueBn": 0.154,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/59478/000005947826000108/lly-20260930.htm",
+                "filingDate": "2026-10-29",
+                "sourceForm": "official current-period disclosure",
+                "mixPct": 0.6,
+                "qoqPct": -24.88,
+                "yoyPct": -54.3,
+                "mixYoyDeltaPp": -1.3
+              }
+            ],
+            "displayRevenueBn": 24.397
+          }
+        },
+        "filingsUsed": [
+          {
+            "form": "10-Q",
+            "filingDate": "2026-08-05",
+            "accession": "0000059478-26-000081",
+            "primaryDocument": "lly-20260630.htm",
+            "instance": "lly-20260630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2026-04-30",
+            "accession": "0000059478-26-000045",
+            "primaryDocument": "lly-20260331.htm",
+            "instance": "lly-20260331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2026-02-12",
+            "accession": "0000059478-26-000013",
+            "primaryDocument": "lly-20251231.htm",
+            "instance": "lly-20251231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2025-10-30",
+            "accession": "0000059478-25-000254",
+            "primaryDocument": "lly-20250930.htm",
+            "instance": "lly-20250930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2025-08-07",
+            "accession": "0000059478-25-000204",
+            "primaryDocument": "lly-20250630.htm",
+            "instance": "lly-20250630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2025-05-01",
+            "accession": "0000059478-25-000132",
+            "primaryDocument": "lly-20250331.htm",
+            "instance": "lly-20250331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2025-02-19",
+            "accession": "0000059478-25-000067",
+            "primaryDocument": "lly-20241231.htm",
+            "instance": "lly-20241231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2024-10-30",
+            "accession": "0000059478-24-000245",
+            "primaryDocument": "lly-20240930.htm",
+            "instance": "lly-20240930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2024-08-08",
+            "accession": "0000059478-24-000187",
+            "primaryDocument": "lly-20240630.htm",
+            "instance": "lly-20240630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2024-04-30",
+            "accession": "0000059478-24-000118",
+            "primaryDocument": "lly-20240331.htm",
+            "instance": "lly-20240331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2024-02-21",
+            "accession": "0000059478-24-000065",
+            "primaryDocument": "lly-20231231.htm",
+            "instance": "lly-20231231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2023-11-02",
+            "accession": "0000059478-23-000284",
+            "primaryDocument": "lly-20230930.htm",
+            "instance": "lly-20230930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2023-08-08",
+            "accession": "0000059478-23-000221",
+            "primaryDocument": "lly-20230630.htm",
+            "instance": "lly-20230630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2023-04-27",
+            "accession": "0000059478-23-000162",
+            "primaryDocument": "lly-20230331.htm",
+            "instance": "lly-20230331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2023-02-22",
+            "accession": "0000059478-23-000082",
+            "primaryDocument": "lly-20221231.htm",
+            "instance": "lly-20221231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2022-11-01",
+            "accession": "0000059478-22-000250",
+            "primaryDocument": "lly-20220930.htm",
+            "instance": "lly-20220930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2022-08-04",
+            "accession": "0000059478-22-000196",
+            "primaryDocument": "lly-20220630.htm",
+            "instance": "lly-20220630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2022-04-29",
+            "accession": "0000059478-22-000133",
+            "primaryDocument": "lly-20220331.htm",
+            "instance": "lly-20220331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2022-02-23",
+            "accession": "0000059478-22-000068",
+            "primaryDocument": "lly-20211231.htm",
+            "instance": "lly-20211231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2021-10-27",
+            "accession": "0000059478-21-000216",
+            "primaryDocument": "lly-20210930.htm",
+            "instance": "lly-20210930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2021-08-03",
+            "accession": "0000059478-21-000171",
+            "primaryDocument": "lly-20210630.htm",
+            "instance": "lly-20210630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2021-04-30",
+            "accession": "0000059478-21-000122",
+            "primaryDocument": "lly-20210331.htm",
+            "instance": "lly-20210331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2021-02-17",
+            "accession": "0000059478-21-000083",
+            "primaryDocument": "lly-20201231.htm",
+            "instance": "lly-20201231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2020-10-28",
+            "accession": "0000059478-20-000155",
+            "primaryDocument": "lly-20200930.htm",
+            "instance": "lly-20200930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2020-07-31",
+            "accession": "0000059478-20-000131",
+            "primaryDocument": "lly-20200630.htm",
+            "instance": "lly-20200630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2020-05-01",
+            "accession": "0000059478-20-000104",
+            "primaryDocument": "lly-3312020x10q.htm",
+            "instance": "lly-3312020x10q_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2020-02-19",
+            "accession": "0000059478-20-000057",
+            "primaryDocument": "lly-20191231x10xk.htm",
+            "instance": "lly-20191231x10xk_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2019-10-25",
+            "accession": "0000059478-19-000278",
+            "primaryDocument": "lly-9302019x10q.htm",
+            "instance": "lly-9302019x10q_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2019-08-02",
+            "accession": "0000059478-19-000232",
+            "primaryDocument": "lly-6302019x10q.htm",
+            "instance": "lly-6302019x10q_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2019-05-02",
+            "accession": "0000059478-19-000174",
+            "primaryDocument": "lly-3312019x10q.htm",
+            "instance": "lly-20190331.xml"
+          }
+        ],
+        "errors": []
+      },
       "officialSegmentHistory": {}
     },
     {
@@ -7229,7 +7517,7 @@
           "fiscalLabel": "FY2026 Q3",
           "statementCurrency": "USD",
           "revenueBn": 105.647,
-          "revenueYoyPct": 65.729,
+          "revenueYoyPct": 11.24,
           "costOfRevenueBn": 82.179,
           "grossProfitBn": 23.468,
           "sgnaBn": 7.888,
@@ -7247,9 +7535,6 @@
           "profitMarginPct": 20.930078,
           "effectiveTaxRatePct": null,
           "revenueQoqPct": 50.677,
-          "grossMarginYoyDeltaPp": -2.406,
-          "operatingMarginYoyDeltaPp": -3.255,
-          "profitMarginYoyDeltaPp": -11.496,
           "statementSourceUrl": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526452412/brka-20260930.htm",
           "statementFilingDate": "2026-11-09",
           "parserFinancialFieldSources": {
@@ -7343,11 +7628,11 @@
               "mixPct": 25.4,
               "qoqPct": -1.64,
               "yoyPct": -1.4,
-              "mixYoyDeltaPp": -17.3,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": -3.3
             },
             {
               "name": "Pilot Travel Centers",
@@ -7360,11 +7645,11 @@
               "mixPct": 15.3,
               "qoqPct": 7.98,
               "yoyPct": 48.73,
-              "mixYoyDeltaPp": -1.7,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": 3.8
             },
             {
               "name": "McLane Company",
@@ -7377,11 +7662,11 @@
               "mixPct": 11.5,
               "qoqPct": 2.04,
               "yoyPct": -6.35,
-              "mixYoyDeltaPp": -8.8,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": -2.2
             },
             {
               "name": "Manufacturing businesses",
@@ -7394,11 +7679,11 @@
               "mixPct": 22.7,
               "qoqPct": 6.4,
               "yoyPct": 28.7,
-              "mixYoyDeltaPp": -6.5,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": 3.1
             },
             {
               "name": "BNSF Railway",
@@ -7411,11 +7696,11 @@
               "mixPct": 6.5,
               "qoqPct": 4.42,
               "yoyPct": 15.12,
-              "mixYoyDeltaPp": -2.9,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": 0.2
             },
             {
               "name": "Berkshire Hathaway Energy",
@@ -7428,11 +7713,11 @@
               "mixPct": 7.4,
               "qoqPct": 15.39,
               "yoyPct": 10.63,
-              "mixYoyDeltaPp": -3.7,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": -0.0
             },
             {
               "name": "Service & Retail businesses",
@@ -7445,11 +7730,11 @@
               "mixPct": 11.3,
               "qoqPct": 0.73,
               "yoyPct": 42.96,
-              "mixYoyDeltaPp": -1.8,
               "validationEligible": false,
               "validationNotes": [
                 "berkshire-stable-operating-business-taxonomy"
-              ]
+              ],
+              "mixYoyDeltaPp": 2.5
             }
           ],
           "officialRevenueStyle": "berkshire-operating-businesses",
@@ -7485,7 +7770,10 @@
               "officialRevenueSegments"
             ],
             "rule": "same-normalized-category-set"
-          }
+          },
+          "grossMarginYoyDeltaPp": -8.247,
+          "operatingMarginYoyDeltaPp": -3.255,
+          "profitMarginYoyDeltaPp": -11.496
         }
       },
       "statementPresets": {},
@@ -7961,7 +8249,7 @@
         "pixelReplicaQuarterCount": 0,
         "hasPixelReplica": false,
         "officialFinancialQuarterCount": 35,
-        "officialSegmentQuarterCount": 34,
+        "officialSegmentQuarterCount": 35,
         "officialExpenseQuarterCount": 0,
         "classification": {
           "status": "ok",
@@ -7971,9 +8259,9 @@
           "latestRevenueClassificationQuarter": "2026Q3",
           "latestExpenseClassificationQuarter": null,
           "latestStructureHistoryQuarter": null,
-          "revenueClassificationQuarterCount": 34,
+          "revenueClassificationQuarterCount": 35,
           "expenseClassificationQuarterCount": 0,
-          "revenueClassificationCoverageRatio": 0.9714,
+          "revenueClassificationCoverageRatio": 1.0,
           "expenseClassificationCoverageRatio": 0.0,
           "latestRevenueClassificationLagQuarters": 0,
           "latestExpenseClassificationLagQuarters": null,
@@ -8016,22 +8304,20 @@
           "validation": {
             "version": "parser-validation-v1",
             "status": "low",
-            "overallConfidenceScore": 0.1463,
+            "overallConfidenceScore": 0.4962,
             "financialConfidenceScore": 0.225,
-            "structuralConfidenceScore": 0.0,
-            "revenueSegmentChecks": 1,
-            "revenueSegmentMismatchCount": 1,
-            "revenueSegmentSkippedChecks": 15,
+            "structuralConfidenceScore": 1.0,
+            "revenueSegmentChecks": 2,
+            "revenueSegmentMismatchCount": 0,
+            "revenueSegmentSkippedChecks": 33,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
             "opexChecks": 0,
             "opexSkippedChecks": 0,
             "opexOverflowMismatchCount": 0,
-            "warningCount": 1,
-            "warnings": [
-              "2026Q3: revenue segments sum to 211500.0Bn vs revenue 195300.0Bn."
-            ]
+            "warningCount": 0,
+            "warnings": []
           }
         }
       },
@@ -8046,7 +8332,7 @@
           "fiscalLabel": "FY2026 Q3",
           "statementCurrency": "KRW",
           "revenueBn": 195300.0,
-          "revenueYoyPct": null,
+          "revenueYoyPct": 126.93,
           "costOfRevenueBn": 60000.0,
           "grossProfitBn": 135300.0,
           "sgnaBn": 27800.0,
@@ -8063,7 +8349,7 @@
           "operatingMarginPct": 54.99232,
           "profitMarginPct": 38.453661,
           "effectiveTaxRatePct": null,
-          "revenueQoqPct": null,
+          "revenueQoqPct": 13.878,
           "grossMarginYoyDeltaPp": 30.37,
           "operatingMarginYoyDeltaPp": 40.823,
           "profitMarginYoyDeltaPp": 24.284,
@@ -8149,17 +8435,6 @@
           ],
           "officialRevenueSegments": [
             {
-              "name": "DS",
-              "nameZh": "半导体",
-              "memberKey": "ds",
-              "valueBn": 147100.0,
-              "sourceUrl": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_3Q_conference_eng.pdf",
-              "filingDate": "2026-10-29",
-              "sourceForm": "official current-period disclosure",
-              "mixPct": 75.3,
-              "yoyPct": 344.41
-            },
-            {
               "name": "DX",
               "nameZh": "移动、电视及家电",
               "memberKey": "dx",
@@ -8168,7 +8443,22 @@
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 26.7,
-              "yoyPct": 7.64
+              "yoyPct": 7.64,
+              "qoqPct": 8.54,
+              "mixYoyDeltaPp": -29.6
+            },
+            {
+              "name": "DS",
+              "nameZh": "半导体",
+              "memberKey": "ds",
+              "valueBn": 147100.0,
+              "sourceUrl": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_3Q_conference_eng.pdf",
+              "filingDate": "2026-10-29",
+              "sourceForm": "official current-period disclosure",
+              "mixPct": 75.3,
+              "yoyPct": 344.41,
+              "qoqPct": 15.37,
+              "mixYoyDeltaPp": 36.9
             },
             {
               "name": "SDC",
@@ -8179,7 +8469,9 @@
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 4.1,
-              "yoyPct": -1.23
+              "yoyPct": -1.23,
+              "qoqPct": 6.67,
+              "mixYoyDeltaPp": -5.3
             },
             {
               "name": "Harman",
@@ -8190,11 +8482,13 @@
               "filingDate": "2026-10-29",
               "sourceForm": "official current-period disclosure",
               "mixPct": 2.2,
-              "yoyPct": 7.5
+              "yoyPct": 7.5,
+              "qoqPct": -6.52,
+              "mixYoyDeltaPp": -2.4
             }
           ],
           "officialRevenueStyle": "samsung-business-unit-bridge",
-          "officialRevenueTaxonomyChangedFromPreviousQuarter": true,
+          "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
           "officialRevenueDetailGroups": [],
           "officialRevenueReconciliation": {
             "name": "Intersegment eliminations and reconciliation",
@@ -8206,8 +8500,6 @@
             "valueMethod": "reported-unit-sales-less-consolidated-revenue"
           },
           "revenueClassificationBasisNote": "Business-unit sales include intersegment sales; the deduction is shown explicitly.",
-          "officialRevenueTaxonomyChangeVerified": true,
-          "officialRevenueTaxonomyChangeSourceUrl": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_3Q_conference_eng.pdf",
           "revenueClassificationSource": "official-complete-table",
           "officialRevenueTaxonomyChangedFromPriorYear": false
         }
@@ -10087,10 +10379,10 @@
                 "nameZh": null,
                 "memberKey": "innovativemedicine",
                 "valueBn": 16.757,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 7.67,
+                "qoqPct": 2.28,
+                "mixPct": 66.0,
+                "mixYoyDeltaPp": 1.1,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000197/jnj-20260927_htm.xml",
                 "sourceForm": "10-Q",
                 "filingDate": "2026-10-21",
@@ -10105,10 +10397,10 @@
                 "nameZh": null,
                 "memberKey": "medtech",
                 "valueBn": 8.642,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 2.51,
+                "qoqPct": -3.18,
+                "mixPct": 34.0,
+                "mixYoyDeltaPp": -1.1,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000197/jnj-20260927_htm.xml",
                 "sourceForm": "10-Q",
                 "filingDate": "2026-10-21",
@@ -10649,10 +10941,10 @@
                 "nameZh": null,
                 "memberKey": "energyproducts",
                 "valueBn": 89.608,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 49.37,
+                "qoqPct": 41.8,
+                "mixPct": 78.3,
+                "mixYoyDeltaPp": 4.7,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000093/xom-20260630_htm.xml",
                 "sourceForm": "10-Q",
                 "filingDate": "2026-08-03",
@@ -10669,10 +10961,10 @@
                 "nameZh": null,
                 "memberKey": "upstream",
                 "valueBn": 12.68,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 37.45,
+                "qoqPct": 25.82,
+                "mixPct": 11.1,
+                "mixYoyDeltaPp": -0.2,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000093/xom-20260630_htm.xml",
                 "sourceForm": "10-Q",
                 "filingDate": "2026-08-03",
@@ -10689,10 +10981,10 @@
                 "nameZh": null,
                 "memberKey": "chemicalproducts",
                 "valueBn": 6.887,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 21.46,
+                "qoqPct": 25.81,
+                "mixPct": 6,
+                "mixYoyDeltaPp": -0.9,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000093/xom-20260630_htm.xml",
                 "sourceForm": "10-Q",
                 "filingDate": "2026-08-03",
@@ -10709,10 +11001,10 @@
                 "nameZh": null,
                 "memberKey": "specialtyproducts",
                 "valueBn": 5.328,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 16.54,
+                "qoqPct": 21.37,
+                "mixPct": 4.7,
+                "mixYoyDeltaPp": -1,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/34088/000003408826000093/xom-20260630_htm.xml",
                 "sourceForm": "10-Q",
                 "filingDate": "2026-08-03",
@@ -12504,11 +12796,11 @@
           "validation": {
             "version": "parser-validation-v1",
             "status": "high",
-            "overallConfidenceScore": 0.9458,
+            "overallConfidenceScore": 0.9858,
             "financialConfidenceScore": 0.9781,
-            "structuralConfidenceScore": 0.8857,
+            "structuralConfidenceScore": 1.0,
             "revenueSegmentChecks": 35,
-            "revenueSegmentMismatchCount": 8,
+            "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 27,
             "detailGroupMismatchCount": 0,
@@ -12516,17 +12808,8 @@
             "opexChecks": 0,
             "opexSkippedChecks": 0,
             "opexOverflowMismatchCount": 0,
-            "warningCount": 8,
-            "warnings": [
-              "2021Q2: revenue segments sum to 4.02Bn vs revenue 4.364Bn.",
-              "2021Q3: revenue segments sum to 5.241Bn vs revenue 4.02Bn.",
-              "2021Q4: revenue segments sum to 4.986Bn vs revenue 5.241Bn.",
-              "2022Q2: revenue segments sum to 5.431Bn vs revenue 3.534Bn.",
-              "2022Q3: revenue segments sum to 5.778Bn vs revenue 5.431Bn.",
-              "2022Q4: revenue segments sum to 6.43Bn vs revenue 5.778Bn.",
-              "2023Q3: revenue segments sum to 6.673Bn vs revenue 6.902Bn.",
-              "2023Q4: revenue segments sum to 7.237Bn vs revenue 6.673Bn."
-            ]
+            "warningCount": 0,
+            "warnings": []
           }
         }
       },
@@ -13139,7 +13422,7 @@
             "overallConfidenceScore": 0.9956,
             "financialConfidenceScore": 0.9932,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 32,
+            "revenueSegmentChecks": 35,
             "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 0,
@@ -13375,10 +13658,10 @@
                 "nameZh": null,
                 "memberKey": "foodssundries",
                 "valueBn": 36.163,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 5.61,
+                "qoqPct": 36.29,
+                "mixPct": 37.8,
+                "mixYoyDeltaPp": -2.0,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830_htm.xml",
                 "sourceForm": "10-K",
                 "filingDate": "2026-10-07",
@@ -13393,10 +13676,10 @@
                 "nameZh": null,
                 "memberKey": "nonfoods",
                 "valueBn": 23.253,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 8.59,
+                "qoqPct": 32.65,
+                "mixPct": 24.3,
+                "mixYoyDeltaPp": -0.6,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830_htm.xml",
                 "sourceForm": "10-K",
                 "filingDate": "2026-10-07",
@@ -13411,10 +13694,10 @@
                 "nameZh": null,
                 "memberKey": "other",
                 "valueBn": 21.318,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 28.2,
+                "qoqPct": 38.26,
+                "mixPct": 22.3,
+                "mixYoyDeltaPp": 3.0,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830_htm.xml",
                 "sourceForm": "10-K",
                 "filingDate": "2026-10-07",
@@ -13429,10 +13712,10 @@
                 "nameZh": null,
                 "memberKey": "freshfoods",
                 "valueBn": 13.139,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 8.15,
+                "qoqPct": 35.83,
+                "mixPct": 13.7,
+                "mixYoyDeltaPp": -0.4,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830_htm.xml",
                 "sourceForm": "10-K",
                 "filingDate": "2026-10-07",
@@ -13447,10 +13730,10 @@
                 "nameZh": null,
                 "memberKey": "membership",
                 "valueBn": 1.85,
-                "yoyPct": null,
-                "qoqPct": null,
-                "mixPct": null,
-                "mixYoyDeltaPp": null,
+                "yoyPct": 7.31,
+                "qoqPct": 34.74,
+                "mixPct": 1.9,
+                "mixYoyDeltaPp": -0.1,
                 "sourceUrl": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830_htm.xml",
                 "sourceForm": "10-K",
                 "filingDate": "2026-10-07",
@@ -13699,6 +13982,7 @@
         "2020Q2",
         "2020Q3",
         "2020Q4",
+        "2021Q1",
         "2021Q2",
         "2021Q3",
         "2021Q4",
@@ -13720,8 +14004,7 @@
         "2025Q4",
         "2026Q1",
         "2026Q2",
-        "2026Q3",
-        "2026Q4"
+        "2026Q3"
       ],
       "statementSource": "official-sec-companyfacts",
       "statementSourceUrl": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000021344.json",
@@ -13739,19 +14022,19 @@
         "pixelReplicaQuarterCount": 0,
         "hasPixelReplica": false,
         "officialFinancialQuarterCount": 35,
-        "officialSegmentQuarterCount": 30,
+        "officialSegmentQuarterCount": 35,
         "officialExpenseQuarterCount": 1,
         "classification": {
           "status": "ok",
-          "latestQuarter": "2026Q4",
+          "latestQuarter": "2026Q3",
           "latestQuarterHasRevenueClassification": true,
           "latestQuarterHasExpenseClassification": true,
-          "latestRevenueClassificationQuarter": "2026Q4",
-          "latestExpenseClassificationQuarter": "2026Q4",
+          "latestRevenueClassificationQuarter": "2026Q3",
+          "latestExpenseClassificationQuarter": "2026Q3",
           "latestStructureHistoryQuarter": "2026Q3",
-          "revenueClassificationQuarterCount": 30,
+          "revenueClassificationQuarterCount": 35,
           "expenseClassificationQuarterCount": 1,
-          "revenueClassificationCoverageRatio": 0.8571,
+          "revenueClassificationCoverageRatio": 1.0,
           "expenseClassificationCoverageRatio": 0.0286,
           "latestRevenueClassificationLagQuarters": 0,
           "latestExpenseClassificationLagQuarters": 0,
@@ -13796,9 +14079,9 @@
             "overallConfidenceScore": 0.9403,
             "financialConfidenceScore": 0.9082,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 2,
+            "revenueSegmentChecks": 35,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 23,
+            "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
@@ -13811,17 +14094,17 @@
         }
       },
       "dataLoadMode": "latest-only",
-      "latestQuarter": "2026Q4",
+      "latestQuarter": "2026Q3",
       "financials": {
-        "2026Q4": {
-          "calendarQuarter": "2026Q4",
+        "2026Q3": {
+          "calendarQuarter": "2026Q3",
           "periodEnd": "2026-10-02",
           "fiscalYear": "2026",
           "fiscalQuarter": "Q3",
           "fiscalLabel": "FY2026 Q3",
           "statementCurrency": "USD",
           "revenueBn": 13.38,
-          "revenueYoyPct": 13.179,
+          "revenueYoyPct": 7.427,
           "costOfRevenueBn": 4.93,
           "grossProfitBn": 8.45,
           "sgnaBn": 3.975,
@@ -13833,12 +14116,12 @@
           "pretaxIncomeBn": 4.833,
           "taxBn": 0.777,
           "netIncomeBn": 4.009,
-          "netIncomeYoyPct": null,
+          "netIncomeYoyPct": 8.469,
           "grossMarginPct": 63.154,
           "operatingMarginPct": 33.371,
           "profitMarginPct": 29.963,
           "effectiveTaxRatePct": 17.049,
-          "revenueQoqPct": 1337900.0,
+          "revenueQoqPct": 0.0,
           "grossMarginYoyDeltaPp": 1.669,
           "operatingMarginYoyDeltaPp": 1.4,
           "profitMarginYoyDeltaPp": 0.288,
@@ -13875,9 +14158,6 @@
             "name": "Corporate and intersegment reconciliation",
             "nameZh": "总部及内部交易抵销净额",
             "valueBn": -0.154,
-            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-            "filingDate": "2026-10-27",
-            "sourceForm": "official current-period disclosure",
             "kind": "reported-basis-reconciliation",
             "reportedBusinessTotalBn": 13.534,
             "reportedConsolidatedRevenueBn": 13.38,
@@ -13886,88 +14166,91 @@
                 "name": "Corporate",
                 "nameZh": "公司总部",
                 "valueBn": 0.038,
-                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-                "filingDate": "2026-10-27",
-                "sourceForm": "official current-period disclosure"
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q"
               },
               {
                 "name": "Eliminations",
                 "nameZh": "内部交易抵销",
                 "valueBn": -0.192,
-                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-                "filingDate": "2026-10-27",
-                "sourceForm": "official current-period disclosure"
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q"
               }
-            ]
+            ],
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+            "filingDate": "2026-10-28",
+            "sourceForm": "10-Q"
           },
           "officialRevenueSegments": [
             {
-              "name": "North America",
-              "nameZh": null,
-              "memberKey": "northamerica",
-              "valueBn": 5.386,
-              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-              "filingDate": "2026-10-27",
-              "sourceForm": "official current-period disclosure",
-              "mixPct": 40.3,
-              "qoqPct": -47.71,
-              "yoyPct": -72.5,
-              "mixYoyDeltaPp": -125.4
-            },
-            {
-              "name": "EMEA",
-              "nameZh": null,
               "memberKey": "emea",
+              "name": "EMEA",
+              "nameZh": "欧洲、中东和非洲",
               "valueBn": 3.104,
-              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-              "filingDate": "2026-10-27",
-              "sourceForm": "official current-period disclosure",
+              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+              "filingDate": "2026-10-28",
+              "sourceForm": "10-Q",
               "mixPct": 23.2,
-              "qoqPct": -50.35,
-              "yoyPct": -73.04,
-              "mixYoyDeltaPp": -74.2
+              "qoqPct": -4.2,
+              "yoyPct": 3.6,
+              "mixYoyDeltaPp": -0.9
             },
             {
-              "name": "Latin America",
-              "nameZh": null,
               "memberKey": "latinamerica",
+              "name": "Latin America",
+              "nameZh": "拉丁美洲",
               "valueBn": 1.958,
-              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-              "filingDate": "2026-10-27",
-              "sourceForm": "official current-period disclosure",
+              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+              "filingDate": "2026-10-28",
+              "sourceForm": "10-Q",
               "mixPct": 14.6,
-              "qoqPct": -44.33,
-              "yoyPct": -69.09,
-              "mixYoyDeltaPp": -38.9
+              "qoqPct": 6.47,
+              "yoyPct": 24.48,
+              "mixYoyDeltaPp": 2.0
             },
             {
-              "name": "Bottling Investments",
-              "nameZh": null,
-              "memberKey": "bottlinginvestments",
-              "valueBn": 1.523,
-              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-              "filingDate": "2026-10-27",
-              "sourceForm": "official current-period disclosure",
-              "mixPct": 11.4,
-              "qoqPct": -51.91,
-              "yoyPct": -73.44,
-              "mixYoyDeltaPp": -37.1
+              "memberKey": "northamerica",
+              "name": "North America",
+              "nameZh": "北美",
+              "valueBn": 5.386,
+              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+              "filingDate": "2026-10-28",
+              "sourceForm": "10-Q",
+              "mixPct": 40.3,
+              "qoqPct": -0.41,
+              "yoyPct": 2.53,
+              "mixYoyDeltaPp": -1.9
             },
             {
-              "name": "Pacific",
-              "nameZh": null,
               "memberKey": "pacific",
+              "name": "Asia Pacific",
+              "nameZh": "亚太",
               "valueBn": 1.563,
-              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
-              "filingDate": "2026-10-27",
-              "sourceForm": "official current-period disclosure",
+              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+              "filingDate": "2026-10-28",
+              "sourceForm": "10-Q",
               "mixPct": 11.7,
-              "qoqPct": -49.4,
-              "yoyPct": -72.28,
-              "mixYoyDeltaPp": -36.0
+              "qoqPct": -1.14,
+              "yoyPct": 3.78,
+              "mixYoyDeltaPp": -0.4
+            },
+            {
+              "memberKey": "bottlinginvestments",
+              "name": "Bottling Investments",
+              "nameZh": "装瓶投资",
+              "valueBn": 1.523,
+              "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+              "filingDate": "2026-10-28",
+              "sourceForm": "10-Q",
+              "mixPct": 11.4,
+              "qoqPct": -0.26,
+              "yoyPct": 13.15,
+              "mixYoyDeltaPp": 0.6
             }
           ],
-          "revenueClassificationSourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067403/a2026q3earningsreleaseex-9.htm",
+          "revenueClassificationSourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
           "revenueClassificationSource": "official-complete-table",
           "chartCompletionAttempts": [
             {
@@ -13979,16 +14262,9 @@
           "displayScaleFactor": 1,
           "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
           "officialRevenueTaxonomyChangedFromPriorYear": false,
-          "sankeyStructureContinuity": {
-            "sourceQuarter": "2026Q3",
-            "fields": [
-              "officialRevenueSegments"
-            ],
-            "rule": "same-normalized-category-set"
-          },
           "chartQuality": {
             "version": 3,
-            "quarter": "2026Q4",
+            "quarter": "2026Q3",
             "status": "ready",
             "issues": [],
             "requiredMarginComparisons": [
@@ -14006,11 +14282,272 @@
             ],
             "requiredDetailMembers": {}
           },
-          "statementAccession": "0001628280-26-067844"
+          "statementAccession": "0001628280-26-067844",
+          "officialSegmentAxis": "StatementBusinessSegmentsAxis"
         }
       },
       "statementPresets": {},
-      "officialRevenueStructureHistory": {},
+      "officialRevenueStructureHistory": {
+        "source": "official-filing-tables",
+        "quarters": {
+          "2026Q3": {
+            "segments": [
+              {
+                "memberKey": "emea",
+                "name": "EMEA",
+                "nameZh": "欧洲、中东和非洲",
+                "valueBn": 3.104,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q",
+                "mixPct": 23.2,
+                "qoqPct": -4.2,
+                "yoyPct": 3.6,
+                "mixYoyDeltaPp": -0.9
+              },
+              {
+                "memberKey": "latinamerica",
+                "name": "Latin America",
+                "nameZh": "拉丁美洲",
+                "valueBn": 1.958,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q",
+                "mixPct": 14.6,
+                "qoqPct": 6.47,
+                "yoyPct": 24.48,
+                "mixYoyDeltaPp": 2.0
+              },
+              {
+                "memberKey": "northamerica",
+                "name": "North America",
+                "nameZh": "北美",
+                "valueBn": 5.386,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q",
+                "mixPct": 40.3,
+                "qoqPct": -0.41,
+                "yoyPct": 2.53,
+                "mixYoyDeltaPp": -1.9
+              },
+              {
+                "memberKey": "pacific",
+                "name": "Asia Pacific",
+                "nameZh": "亚太",
+                "valueBn": 1.563,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q",
+                "mixPct": 11.7,
+                "qoqPct": -1.14,
+                "yoyPct": 3.78,
+                "mixYoyDeltaPp": -0.4
+              },
+              {
+                "memberKey": "bottlinginvestments",
+                "name": "Bottling Investments",
+                "nameZh": "装瓶投资",
+                "valueBn": 1.523,
+                "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/ko-20261002.htm",
+                "filingDate": "2026-10-28",
+                "sourceForm": "10-Q",
+                "mixPct": 11.4,
+                "qoqPct": -0.26,
+                "yoyPct": 13.15,
+                "mixYoyDeltaPp": 0.6
+              }
+            ],
+            "displayRevenueBn": 13.38
+          }
+        },
+        "filingsUsed": [
+          {
+            "form": "10-Q",
+            "filingDate": "2026-07-29",
+            "accession": "0001628280-26-050503",
+            "instance": "ko-20260703_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2026-04-30",
+            "accession": "0001628280-26-028802",
+            "instance": "ko-20260403_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2026-02-20",
+            "accession": "0001628280-26-010047",
+            "instance": "ko-20251231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2025-10-23",
+            "accession": "0001628280-25-046054",
+            "instance": "ko-20250926_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2025-07-24",
+            "accession": "0000021344-25-000061",
+            "instance": "ko-20250627_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2025-05-01",
+            "accession": "0000021344-25-000029",
+            "instance": "ko-20250328_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2025-02-20",
+            "accession": "0000021344-25-000011",
+            "instance": "ko-20241231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2024-10-24",
+            "accession": "0000021344-24-000060",
+            "instance": "ko-20240927_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2024-07-29",
+            "accession": "0000021344-24-000044",
+            "instance": "ko-20240628_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2024-05-02",
+            "accession": "0000021344-24-000017",
+            "instance": "ko-20240329_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2024-02-20",
+            "accession": "0000021344-24-000009",
+            "instance": "ko-20231231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2023-10-24",
+            "accession": "0000021344-23-000060",
+            "instance": "ko-20230929_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2023-07-27",
+            "accession": "0000021344-23-000048",
+            "instance": "ko-20230630_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2023-04-26",
+            "accession": "0000021344-23-000024",
+            "instance": "ko-20230331_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2023-02-21",
+            "accession": "0000021344-23-000011",
+            "instance": "ko-20221231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2022-10-26",
+            "accession": "0000021344-22-000042",
+            "instance": "ko-20220930_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2022-07-27",
+            "accession": "0000021344-22-000034",
+            "instance": "ko-20220701_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2022-04-28",
+            "accession": "0000021344-22-000016",
+            "instance": "ko-20220401_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2022-02-22",
+            "accession": "0000021344-22-000009",
+            "instance": "ko-20211231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2021-10-28",
+            "accession": "0000021344-21-000030",
+            "instance": "ko-20211001_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2021-07-26",
+            "accession": "0000021344-21-000024",
+            "instance": "ko-20210702_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2021-04-27",
+            "accession": "0000021344-21-000014",
+            "instance": "ko-20210402_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2021-02-25",
+            "accession": "0000021344-21-000008",
+            "instance": "ko-20201231_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2020-10-22",
+            "accession": "0000021344-20-000046",
+            "instance": "ko-20200925_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2020-07-22",
+            "accession": "0000021344-20-000041",
+            "instance": "ko-20200626_htm.xml"
+          },
+          {
+            "form": "10-Q",
+            "filingDate": "2020-04-24",
+            "accession": "0000021344-20-000014",
+            "instance": "a2020032710-q_htm.xml"
+          },
+          {
+            "form": "10-K",
+            "filingDate": "2020-02-24",
+            "accession": "0000021344-20-000006",
+            "instance": "a2019123110-k_htm.xml"
+          },
+          {
+            "form": "8-K",
+            "filingDate": "2026-07-28",
+            "accession": "0001628280-26-049922",
+            "primaryDocument": "ko-20260728.htm",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026049922/a2026q2earningsreleaseex-9.htm"
+          },
+          {
+            "form": "8-K",
+            "filingDate": "2026-04-28",
+            "accession": "0001628280-26-027723",
+            "primaryDocument": "ko-20260428.htm",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026027723/a2026q1earningsreleaseex-9.htm"
+          },
+          {
+            "form": "8-K",
+            "filingDate": "2026-02-10",
+            "accession": "0001628280-26-006642",
+            "primaryDocument": "ko-20260210.htm",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/21344/000162828026006642/a2025q4earningsreleaseex-9.htm"
+          }
+        ],
+        "errors": []
+      },
       "officialSegmentHistory": {}
     },
     {
@@ -14130,9 +14667,9 @@
             "overallConfidenceScore": 1.0,
             "financialConfidenceScore": 1.0,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 1,
+            "revenueSegmentChecks": 24,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 34,
+            "revenueSegmentSkippedChecks": 11,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
@@ -14707,7 +15244,7 @@
         "pixelReplicaQuarterCount": 0,
         "hasPixelReplica": false,
         "officialFinancialQuarterCount": 31,
-        "officialSegmentQuarterCount": 23,
+        "officialSegmentQuarterCount": 29,
         "officialExpenseQuarterCount": 31,
         "classification": {
           "status": "ok",
@@ -14717,9 +15254,9 @@
           "latestRevenueClassificationQuarter": "2026Q3",
           "latestExpenseClassificationQuarter": "2026Q3",
           "latestStructureHistoryQuarter": "2026Q1",
-          "revenueClassificationQuarterCount": 23,
+          "revenueClassificationQuarterCount": 29,
           "expenseClassificationQuarterCount": 31,
-          "revenueClassificationCoverageRatio": 0.7419,
+          "revenueClassificationCoverageRatio": 0.9355,
           "expenseClassificationCoverageRatio": 1.0,
           "latestRevenueClassificationLagQuarters": 0,
           "latestExpenseClassificationLagQuarters": 0,
@@ -14764,7 +15301,7 @@
             "overallConfidenceScore": 0.9464,
             "financialConfidenceScore": 0.9176,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 19,
+            "revenueSegmentChecks": 29,
             "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 0,
@@ -15039,7 +15576,7 @@
         "officialSegmentQuarterCount": 85,
         "officialExpenseQuarterCount": 1,
         "classification": {
-          "status": "warning",
+          "status": "ok",
           "latestQuarter": "2026Q3",
           "latestQuarterHasRevenueClassification": true,
           "latestQuarterHasExpenseClassification": true,
@@ -15052,9 +15589,7 @@
           "expenseClassificationCoverageRatio": 0.0118,
           "latestRevenueClassificationLagQuarters": 0,
           "latestExpenseClassificationLagQuarters": 0,
-          "warnings": [
-            "Expense classification history is sparse: 1 of 85 quarters have official expense breakdowns."
-          ],
+          "warnings": [],
           "blockers": [],
           "policy": {}
         },
@@ -15092,11 +15627,11 @@
           "validation": {
             "version": "parser-validation-v1",
             "status": "medium",
-            "overallConfidenceScore": 0.8313,
+            "overallConfidenceScore": 0.8437,
             "financialConfidenceScore": 0.939,
-            "structuralConfidenceScore": 0.6314,
+            "structuralConfidenceScore": 0.6667,
             "revenueSegmentChecks": 85,
-            "revenueSegmentMismatchCount": 9,
+            "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 10,
             "detailGroupMismatchCount": 0,
@@ -15104,17 +15639,8 @@
             "opexChecks": 1,
             "opexSkippedChecks": 0,
             "opexOverflowMismatchCount": 1,
-            "warningCount": 10,
+            "warningCount": 1,
             "warnings": [
-              "2012Q1: revenue segments sum to 7441.086Bn vs revenue 9.648Bn.",
-              "2012Q2: revenue segments sum to 7861.02Bn vs revenue 10.527Bn.",
-              "2012Q3: revenue segments sum to 8470.171Bn vs revenue 11.566Bn.",
-              "2012Q4: revenue segments sum to 9535.59Bn vs revenue 12.153Bn.",
-              "2013Q4: revenue segments sum to 13.561Bn vs revenue 16.97Bn.",
-              "2014Q1: revenue segments sum to 15.807Bn vs revenue 18.4Bn.",
-              "2014Q2: revenue segments sum to 18.063Bn vs revenue 19.746Bn.",
-              "2014Q3: revenue segments sum to 18.638Bn vs revenue 19.808Bn.",
-              "2014Q4: revenue segments sum to 19.981Bn vs revenue 20.978Bn.",
               "2026Q3: opex breakdown sums to 87.126Bn vs operating expenses 56.764Bn."
             ]
           }
@@ -15457,7 +15983,7 @@
             "overallConfidenceScore": 1.0,
             "financialConfidenceScore": 1.0,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 2,
+            "revenueSegmentChecks": 9,
             "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 23,
             "detailGroupChecks": 0,
@@ -15549,7 +16075,9 @@
               "filingDate": "2026-11-20",
               "sourceForm": "official current-period disclosure",
               "mixPct": 96.6,
-              "qoqPct": -9.5
+              "qoqPct": -9.5,
+              "yoyPct": 5.08,
+              "mixYoyDeltaPp": 0.1
             },
             {
               "name": "Services",
@@ -15560,7 +16088,9 @@
               "filingDate": "2026-11-20",
               "sourceForm": "official current-period disclosure",
               "mixPct": 3.4,
-              "qoqPct": -4.1
+              "qoqPct": -4.1,
+              "yoyPct": 1.29,
+              "mixYoyDeltaPp": -0.1
             }
           ],
           "revenueClassificationSourceUrl": "https://www.sec.gov/Archives/edgar/data/354950/000162828026075287/hd-20261101.htm",
@@ -15574,7 +16104,7 @@
           "displayCurrency": "USD",
           "displayScaleFactor": 1,
           "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
-          "officialRevenueTaxonomyChangedFromPriorYear": true,
+          "officialRevenueTaxonomyChangedFromPriorYear": false,
           "sankeyStructureContinuity": {
             "sourceQuarter": "2026Q3",
             "fields": [
@@ -17029,9 +17559,9 @@
             "overallConfidenceScore": 0.952,
             "financialConfidenceScore": 0.9262,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 5,
+            "revenueSegmentChecks": 9,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 29,
+            "revenueSegmentSkippedChecks": 26,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
@@ -17146,7 +17676,9 @@
               "filingDate": "2026-11-04",
               "sourceForm": "official current-period disclosure",
               "mixPct": 95.0,
-              "qoqPct": 0.37
+              "qoqPct": 0.37,
+              "yoyPct": 17.51,
+              "mixYoyDeltaPp": 0.2
             },
             {
               "name": "Financial Products",
@@ -17157,7 +17689,9 @@
               "filingDate": "2026-11-04",
               "sourceForm": "official current-period disclosure",
               "mixPct": 5.0,
-              "qoqPct": 6.86
+              "qoqPct": 6.86,
+              "yoyPct": 12.72,
+              "mixYoyDeltaPp": -0.2
             }
           ],
           "revenueClassificationSourceUrl": "https://www.sec.gov/Archives/edgar/data/18230/000001823026000057/cat-20260930.htm",
@@ -17169,7 +17703,7 @@
             }
           ],
           "officialRevenueTaxonomyChangedFromPreviousQuarter": false,
-          "officialRevenueTaxonomyChangedFromPriorYear": true,
+          "officialRevenueTaxonomyChangedFromPriorYear": false,
           "sankeyStructureContinuity": {
             "sourceQuarter": "2026Q2",
             "fields": [
@@ -17251,7 +17785,7 @@
         "pixelReplicaQuarterCount": 0,
         "hasPixelReplica": false,
         "officialFinancialQuarterCount": 35,
-        "officialSegmentQuarterCount": 31,
+        "officialSegmentQuarterCount": 35,
         "officialExpenseQuarterCount": 29,
         "classification": {
           "status": "ok",
@@ -17261,9 +17795,9 @@
           "latestRevenueClassificationQuarter": "2026Q3",
           "latestExpenseClassificationQuarter": "2026Q3",
           "latestStructureHistoryQuarter": "2026Q3",
-          "revenueClassificationQuarterCount": 31,
+          "revenueClassificationQuarterCount": 35,
           "expenseClassificationQuarterCount": 29,
-          "revenueClassificationCoverageRatio": 0.8857,
+          "revenueClassificationCoverageRatio": 1.0,
           "expenseClassificationCoverageRatio": 0.8286,
           "latestRevenueClassificationLagQuarters": 0,
           "latestExpenseClassificationLagQuarters": 0,
@@ -17308,9 +17842,9 @@
             "overallConfidenceScore": 0.9979,
             "financialConfidenceScore": 0.9968,
             "structuralConfidenceScore": 1.0,
-            "revenueSegmentChecks": 28,
+            "revenueSegmentChecks": 35,
             "revenueSegmentMismatchCount": 0,
-            "revenueSegmentSkippedChecks": 3,
+            "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
             "detailGroupSkippedChecks": 0,
@@ -19094,11 +19628,11 @@
           "validation": {
             "version": "parser-validation-v1",
             "status": "high",
-            "overallConfidenceScore": 0.9804,
+            "overallConfidenceScore": 0.9854,
             "financialConfidenceScore": 0.9775,
-            "structuralConfidenceScore": 0.9857,
+            "structuralConfidenceScore": 1.0,
             "revenueSegmentChecks": 35,
-            "revenueSegmentMismatchCount": 1,
+            "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 0,
             "detailGroupMismatchCount": 0,
@@ -19106,10 +19640,8 @@
             "opexChecks": 30,
             "opexSkippedChecks": 0,
             "opexOverflowMismatchCount": 0,
-            "warningCount": 1,
-            "warnings": [
-              "2018Q4: revenue segments sum to 23.689Bn vs revenue 19.844Bn."
-            ]
+            "warningCount": 0,
+            "warnings": []
           }
         }
       },
@@ -19357,7 +19889,7 @@
         "pixelReplicaQuarterCount": 0,
         "hasPixelReplica": false,
         "officialFinancialQuarterCount": 33,
-        "officialSegmentQuarterCount": 32,
+        "officialSegmentQuarterCount": 33,
         "officialExpenseQuarterCount": 32,
         "classification": {
           "status": "ok",
@@ -19367,9 +19899,9 @@
           "latestRevenueClassificationQuarter": "2026Q3",
           "latestExpenseClassificationQuarter": "2026Q3",
           "latestStructureHistoryQuarter": "2026Q1",
-          "revenueClassificationQuarterCount": 32,
+          "revenueClassificationQuarterCount": 33,
           "expenseClassificationQuarterCount": 32,
-          "revenueClassificationCoverageRatio": 0.9697,
+          "revenueClassificationCoverageRatio": 1.0,
           "expenseClassificationCoverageRatio": 0.9697,
           "latestRevenueClassificationLagQuarters": 0,
           "latestExpenseClassificationLagQuarters": 0,
@@ -19417,7 +19949,7 @@
             "overallConfidenceScore": 0.8833,
             "financialConfidenceScore": 1.0,
             "structuralConfidenceScore": 0.6667,
-            "revenueSegmentChecks": 32,
+            "revenueSegmentChecks": 33,
             "revenueSegmentMismatchCount": 0,
             "revenueSegmentSkippedChecks": 0,
             "detailGroupChecks": 30,
@@ -19964,6 +20496,5 @@
       "officialRevenueStructureHistory": {},
       "officialSegmentHistory": {}
     }
-  ],
-  "marketCapUpdatedAt": "2026-12-30T02:57:19+00:00"
+  ]
 }

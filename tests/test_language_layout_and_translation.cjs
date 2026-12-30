@@ -347,7 +347,10 @@ test("Alibaba latest-only suppresses cross-taxonomy growth and blocks an unrecon
   const context = loadRuntime();
   const result = vm.runInContext(
     `(() => {
-      const company = normalizeLoadedCompany(__alibabaPayload, 0);
+      // Recreate the original incomplete Q2 release even after the live index advances.
+      const entry = { ...__alibabaHistoryPayload.financials["2026Q2"] };
+      delete entry.officialRevenueReconciliation;
+      const company = normalizeLoadedCompany({ ...__alibabaPayload, quarters: ["2026Q2"], financials: { "2026Q2": entry } }, 0);
       state.uiLanguage = "zh";
       state.logoCatalog = {};
       state.supplementalComponents = {};
