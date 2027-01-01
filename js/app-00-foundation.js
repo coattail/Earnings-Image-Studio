@@ -1068,7 +1068,7 @@ const CHART_TEXT_TRANSLATIONS_ZH = {
   "google network": "谷歌广告网络",
   "google cloud": "谷歌云",
   "google play": "应用商店",
-  "amazon web services": "亚马逊云服务",
+  "amazon web services": "AWS",
   aws: "AWS",
   "online stores": "在线商店",
   advertising: "广告",
@@ -1088,9 +1088,9 @@ const CHART_TEXT_TRANSLATIONS_ZH = {
   "family of apps": "应用家族",
   "family of apps (foa)": "应用家族（FoA）",
   "family of apps (foa": "应用家族（FoA",
-  "reality labs": "现实实验室",
+  "reality labs": "Reality Labs",
   auto: "汽车业务",
-  "energy generation & storage": "能源发电与储能",
+  "energy generation & storage": "发电与储能",
   leasing: "租赁",
   "regulatory credits": "监管积分",
   software: "软件",
@@ -1177,7 +1177,7 @@ const CHART_LABEL_TRANSLATIONS_ZH_EXACT = {
   advertising: "广告",
   "advertising services": "广告服务",
   "all other segments": "其他业务",
-  "amazon web services": "亚马逊云服务",
+  "amazon web services": "AWS",
   "asset & wealth management": "资产与财富管理",
   auto: "汽车业务",
   automotive: "汽车",
@@ -1220,7 +1220,7 @@ const CHART_LABEL_TRANSLATIONS_ZH_EXACT = {
   "downstream equipment": "下游设备",
   ebu: "嵌入式业务单元",
   emea: "欧洲、中东和非洲",
-  "energy generation & storage": "能源发电与储能",
+  "energy generation & storage": "发电与储能",
   "fabric & home care": "织物与家居护理",
   "fabric home care": "织物与家居护理",
   "family of apps": "应用家族",
@@ -1305,7 +1305,7 @@ const CHART_LABEL_TRANSLATIONS_ZH_EXACT = {
   "productivity & business processes": "生产力与业务流程",
   products: "产品",
   "professional visualization": "专业可视化",
-  "reality labs": "现实实验室",
+  "reality labs": "Reality Labs",
   "regulatory credits": "监管积分",
   royalty: "特许权使用费",
   sbu: "存储业务单元",
@@ -1339,9 +1339,9 @@ const CHART_LABEL_TRANSLATIONS_ZH_EXACT = {
   "other bets + hedging": "其他创新业务与套保",
   tac: "流量获取成本",
   "auto sales": "汽车销售",
-  iphone: "iPhone 手机",
-  ipad: "iPad 平板",
-  mac: "Mac 电脑",
+  iphone: "iPhone",
+  ipad: "iPad",
+  mac: "Mac",
   wearables: "可穿戴设备",
   euv: "EUV 光刻",
   arfi: "ArF 浸润式光刻",
@@ -1527,7 +1527,7 @@ const CHART_LABEL_TRANSLATIONS_ZH_PHRASES = {
   "high performance computing": "高性能计算",
   "internet of things": "物联网",
   "digital consumer electronics": "数字消费电子",
-  "energy generation & storage": "能源发电与储能",
+  "energy generation & storage": "发电与储能",
   "asset & wealth management": "资产与财富管理",
   "commercial & investment bank": "商业与投资银行",
   "corporate & investment bank": "企业与投资银行",
@@ -1928,7 +1928,7 @@ function translateBusinessLabelToZh(text, options = {}) {
 function localizeChartItemName(item) {
   if (currentChartLanguage() === "en") return String(item?.name || "");
   const explicitZh = String(item?.nameZh || "").trim();
-  if (explicitZh && hasChineseGlyph(explicitZh)) return explicitZh;
+  if (explicitZh && (item?.preserveOfficialLabel || hasChineseGlyph(explicitZh))) return explicitZh;
   return (
     translateBusinessLabelToZh(explicitZh || item?.name || "", {
       translationKey: item?.memberKey || item?.key || item?.id || item?.name || "",
@@ -2082,15 +2082,15 @@ function resolveSourceLabelLines(item, options = {}) {
     // change wrapping, widen the canvas, and shrink the Sankey itself.
     const canonicalMemberLabel = item?.preserveOfficialLabel ? "" : translateBusinessLabelToZh("", translationOptions);
     const localized = canonicalMemberLabel ||
-      (explicitZh && hasChineseGlyph(explicitZh)
+      (explicitZh && (item?.preserveOfficialLabel || hasChineseGlyph(explicitZh))
         ? explicitZh
         : translateBusinessLabelToZh(explicitZh || item?.name || "", translationOptions)) ||
         explicitZh ||
         String(item?.name || "");
-    return wrapLabelWithMaxWidth(localized, fontSize, maxWidth, { maxLines });
+    return wrapRevenueLabel(localized, fontSize, maxWidth, maxLines);
   }
   const preferred = item?.displayLines?.length ? item.displayLines.join(" ") : item?.name || "";
-  return wrapLabelWithMaxWidth(preferred, fontSize, maxWidth, { maxLines });
+  return wrapRevenueLabel(preferred, fontSize, maxWidth, maxLines);
 }
 
 function resolveBranchTitleLines(item, defaultMode, fontSize, maxWidth) {

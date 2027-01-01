@@ -832,48 +832,12 @@ function normalizePrototypeBusinessGroups(groups, prototypeKey) {
   if (prototypeKey === "commerce-service-bridge") {
     const normalizedItems = items.map((item) => {
       const key = normalizeLabelKey(item.id || item.memberKey || item.name);
-      if (key === "amazonwebservices") {
-        return {
-          ...item,
-          name: "AWS",
-          displayLines: ["AWS"],
-          supportLines: item.supportLines?.length ? item.supportLines : null,
-        };
-      }
       if (key === "advertisingservices") {
-        return {
-          ...item,
-          name: "Advertising",
-          displayLines: ["Advertising"],
-          supportLines: item.supportLines?.length ? item.supportLines : ["Amazon Ads"],
-        };
-      }
-      if (key === "subscriptionservices") {
-        return {
-          ...item,
-          name: "Subscription",
-          displayLines: ["Subscription"],
-        };
-      }
-      if (key === "physicalstores") {
-        return {
-          ...item,
-          name: "Physical Store",
-          displayLines: ["Physical Store"],
-        };
-      }
-      if (key === "thirdpartysellerservices") {
-        return {
-          ...item,
-          name: "3rd party sellers services",
-          displayLines: ["3rd party sellers", "services"],
-        };
+        return { ...item, supportLines: item.supportLines?.length ? item.supportLines : ["Amazon Ads"] };
       }
       if (key === "otherservices") {
         return {
           ...item,
-          name: "Other",
-          displayLines: ["Other"],
           microSource: safeNumber(item.valueBn) < 2,
           compactLabel: safeNumber(item.valueBn) < 2 ? true : item.compactLabel,
         };
@@ -916,27 +880,6 @@ function normalizePrototypeBusinessGroups(groups, prototypeKey) {
           ...item,
           compactLabel: true,
           layoutDensity: item.layoutDensity || "dense",
-        };
-      }
-      return item;
-    });
-  }
-
-  if (prototypeKey === "apps-labs-bridge") {
-    return items.map((item) => {
-      const key = normalizeLabelKey(item.id || item.memberKey || item.name);
-      if (key === "familyofapps") {
-        return {
-          ...item,
-          name: "Family of Apps",
-          displayLines: ["Family of Apps", "(FoA)"],
-        };
-      }
-      if (key === "realitylabs") {
-        return {
-          ...item,
-          name: "Reality Labs",
-          displayLines: ["Reality Labs", "(RL)"],
         };
       }
       return item;
@@ -1056,7 +999,8 @@ function applyPrototypeLanguage(snapshot, company, entry = null) {
       ...(snapshot.prototypeFlags || {}),
     },
     businessGroups: sortBusinessGroupsByValue(
-      normalizePrototypeBusinessGroups(attachLocalizedNameHints(snapshot.businessGroups || []), prototypeKey).map((item) => {
+      normalizePrototypeBusinessGroups(attachLocalizedNameHints(snapshot.businessGroups || []), prototypeKey).map((group) => {
+        const item = withRevenueDisplayLabel(company?.id, group);
         const lockupKey = item.lockupKey || prototypeLockupKeyForItem(prototypeKey, item, "group");
         return lockupKey ? { ...item, lockupKey } : item;
       })
@@ -1064,7 +1008,10 @@ function applyPrototypeLanguage(snapshot, company, entry = null) {
     leftDetailGroups:
       prototypeKey === "semiconductor-segments-bridge"
         ? []
-        : normalizePrototypeDetailGroups(attachLocalizedNameHints(snapshot.leftDetailGroups || []), prototypeKey),
+        : normalizePrototypeDetailGroups(
+            attachLocalizedNameHints(snapshot.leftDetailGroups || []).map(item => withRevenueDisplayLabel(company?.id, item)),
+            prototypeKey
+          ),
     opexBreakdown: attachLocalizedNameHints(snapshot.opexBreakdown || []),
     costBreakdown: attachLocalizedNameHints(snapshot.costBreakdown || []),
     belowOperatingItems: normalizedBelowOperatingItems,

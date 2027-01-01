@@ -294,8 +294,8 @@ test("JD historical full Sankey preserves the official four-category hierarchy",
   for (const label of ["电子产品及家电收入", "日用百货收入", "平台与营销收入", "物流及其他服务收入"]) {
     assert.ok(labels.includes(label), `Missing official category: ${label}`);
   }
-  assert.ok(labels.includes("净产品营收"));
-  assert.ok(labels.includes("净服务营收"));
+  assert.ok(labels.includes("商品净收入"));
+  assert.ok(labels.includes("服务净收入"));
   assert.match(svg, /data-edit-node-visible-id="operating"/);
   assert.match(svg, /data-edit-node-visible-id="net"/);
 });

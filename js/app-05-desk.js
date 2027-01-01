@@ -243,7 +243,7 @@
     const gross = grossComponentTotal(snapshot);
     const total = gross || number(snapshot.revenueBn);
     if (groups.length > 1 && total > 0 && top && top.valueBn <= total * 1.01) {
-      const label = top.nameZh || translateBusinessLabelToZh(top.name || "") || top.name;
+      const label = localizeChartItemName(top);
       result.push(`${esc(label)}占${gross ? "扣除客户激励前营收" : "营收"} <strong>${percent(top.valueBn / total * 100)}</strong>`);
     }
     const delta = number(snapshot.operatingMarginYoyDeltaPp);
@@ -404,12 +404,12 @@
       const raw = (entry.officialRevenueSegments || []).find((item) => (item.memberKey && item.memberKey === group.memberKey) || item.name === group.name);
       const value = number(group.valueBn);
       const treatment = group.inferredFromQuarter ? `按 ${group.inferredFromQuarter} 结构推算` : group.syntheticResidual ? "由营收差额计算" : snapshot.revenueBasis === "official-recast" ? "官方历史重列（第 15 页）" : /history-harmonized/i.test(snapshot.sourceLabel || "") ? "本期披露按历史图分类归并" : raw ? "业务分类，见原文核验" : "图中业务分类，见来源";
-      rows.push([`业务 · ${group.nameZh || group.name}`, number(raw?.valueBn), value === null ? null : value * scale, treatment]);
+      rows.push([`业务 · ${localizeChartItemName(group)}`, number(raw?.valueBn), value === null ? null : value * scale, treatment]);
     }
     if (snapshot.revenueBasis === "official-recast") {
       for (const detail of snapshot.leftDetailGroups || []) {
         const raw = entry.officialRevenueDetailGroups.find((row) => row.memberKey === detail.id);
-        rows.push([`业务明细 · ${detail.nameZh || detail.name}`, number(raw?.valueBn), number(detail.valueBn) * scale, "官方历史重列（第 17 页）"]);
+        rows.push([`业务明细 · ${localizeChartItemName(detail)}`, number(raw?.valueBn), number(detail.valueBn) * scale, "官方历史重列（第 17 页）"]);
       }
     }
     return { headers, rows, caption: `${company.nameZh || company.nameEn} · ${snapshot.fiscalLabel} 财务数据对照`, note: "单位为十亿（B）。原始数据指本项目数据集中的字段，不保证等同于财报直接披露值；图中金额可能经过币种折算或对账计算。具体依据请查看下方来源记录。" };
@@ -575,7 +575,11 @@
     };
     for (const [group, items] of Object.entries(marks.groups)) {
       items.forEach((item, i) => {
-        if (item) fields[group + "-" + i] = [item.nameZh || translateBusinessLabelToZh(item.name || "") || item.name, item.valueBn];
+        if (!item) return;
+        const label = group === "source" || group === "left-detail"
+          ? localizeChartItemName(item)
+          : item.nameZh || translateBusinessLabelToZh(item.name || "") || item.name;
+        fields[group + "-" + i] = [label, item.valueBn];
       });
     }
     function add(node, label, value, total, currency, period, denominator = "营收") {
