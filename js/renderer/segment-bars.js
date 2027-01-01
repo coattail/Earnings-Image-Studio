@@ -410,8 +410,9 @@ function barChartTitle(company, segment) {
   if (!segment) return en ? `${name} Revenue by Segment` : `${name} 分部营收趋势`;
   const label = localizedBarSegmentName(segment);
   const subject = label.startsWith(name) ? label : `${name} · ${label}`;
-  if (en) return /revenue$/i.test(label) ? subject : `${subject} Revenue`;
-  return `${subject}${/(营收|收入)$/.test(label) ? "趋势" : "营收趋势"}`;
+  if (segment.key === "reportedrevenue") return en ? `${name} · Total Revenue` : `${name} · 总营收趋势`;
+  if (en) return /\b(?:revenues?|sales|fees)$/i.test(label) ? subject : `${subject} Revenue`;
+  return `${subject}${/(营收|收入|销售额|销售净额|会员费|未分类差额)$/.test(label) ? "趋势" : "营收趋势"}`;
 }
 
 function barChartBasisNotes(company, history) {

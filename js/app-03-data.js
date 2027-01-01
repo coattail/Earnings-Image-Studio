@@ -1105,7 +1105,7 @@ function buildResidualRevenueSegment(valueBn, sourceRows = []) {
   if (residualValueBn <= 0.02) return null;
   const sourceUrl = [...(sourceRows || [])].map((item) => item?.sourceUrl).find(Boolean) || null;
   return {
-    name: "Unclassified revenue",
+    name: "Unclassified Revenue",
     nameZh: "未分类差额",
     memberKey: "unclassified",
     valueBn: residualValueBn,
@@ -3045,17 +3045,18 @@ const NVIDIA_EDGE_COMPUTING_LEGACY_BAR_KEYS = Object.freeze(new Set([
 ]));
 
 const BAR_SEGMENT_LABEL_OVERRIDES = Object.freeze({
-  majorproductlinebuildingmaterials: Object.freeze({ name: "Building materials", nameZh: "建筑材料" }),
+  amazonwebservices: revenueLabel("AWS"),
+  aws: revenueLabel("AWS"),
+  majorproductlinebuildingmaterials: Object.freeze({ name: "Building Materials", nameZh: "建筑材料" }),
   majorproductlinehardlines: Object.freeze({ name: "Hardlines", nameZh: "五金及耐用品" }),
   majorproductlinedcor: Object.freeze({ name: "Décor", nameZh: "装饰用品" }),
-  unclassified: Object.freeze({ name: "Unclassified revenue", nameZh: "未分类差额" }),
-  reportedrevenue: Object.freeze({ name: "Revenue total only", nameZh: "仅有营收总额" }),
+  unclassified: Object.freeze({ name: "Unclassified Revenue", nameZh: "未分类差额" }),
+  reportedrevenue: Object.freeze({ name: "Total Revenue Only", nameZh: "仅有营收总额" }),
   datacenter: Object.freeze({ name: "Data Center", nameZh: "数据中心" }),
   edgecomputing: Object.freeze({ name: "Edge Computing", nameZh: "边缘计算" }),
   googleservices: Object.freeze({ name: "Google Services", nameZh: "Google 服务" }),
   othersegments: Object.freeze({ name: "Other segments", nameZh: "其他分部" }),
   otherrevenue: Object.freeze({ name: "Other revenue", nameZh: "其他营收" }),
-  nonfoods: Object.freeze({ name: "Non Foods", nameZh: "非食品" }),
   microncomputedatacenter: Object.freeze({ name: "Compute & Data Center", nameZh: "计算与数据中心" }),
   microncomputenetworking: Object.freeze({ name: "Compute & Networking", nameZh: "计算与网络" }),
   microncoredatacenter: Object.freeze({ name: "Core Data Center", nameZh: "核心数据中心" }),
@@ -3070,23 +3071,11 @@ const BAR_SEGMENT_LABEL_OVERRIDES = Object.freeze({
   alibabacloud: Object.freeze({ name: "Cloud", nameZh: "云业务" }),
   alibabaothers: Object.freeze({ name: "All others", nameZh: "其他业务" }),
   innovativemedicine: Object.freeze({ name: "Innovative Medicine", nameZh: "创新药" }),
-  medtech: Object.freeze({ name: "Med Tech", nameZh: "医疗科技" }),
-  serviceretailbusinesses: Object.freeze({ name: "Service & Retail businesses", nameZh: "服务与零售业务" }),
   insurancecorporateother: Object.freeze({ name: "Insurance, Corporate & Other", nameZh: "保险、企业及其他" }),
-  pilottravelcentersllc: Object.freeze({ name: "Pilot Travel Centers", nameZh: "Pilot 旅行中心" }),
-  mclanecompany: Object.freeze({ name: "McLane Company", nameZh: "麦克莱恩公司" }),
-  manufacturingbusinesses: Object.freeze({ name: "Manufacturing businesses", nameZh: "制造业务" }),
-  burlingtonnorthernsantafecorporation: Object.freeze({ name: "BNSF Railway", nameZh: "伯灵顿北方圣太菲铁路" }),
-  berkshirehathawayenergycompany: Object.freeze({ name: "Berkshire Hathaway Energy", nameZh: "伯克希尔哈撒韦能源" }),
   iphone: Object.freeze({ name: "iPhone", nameZh: "iPhone" }),
   mac: Object.freeze({ name: "Mac", nameZh: "Mac" }),
   ipad: Object.freeze({ name: "iPad", nameZh: "iPad" }),
-  wearables: Object.freeze({ name: "Wearables", nameZh: "可穿戴设备" }),
-  samsclub: Object.freeze({ name: "Sam's Club", nameZh: "山姆会员店" }),
-  governmentoperating: Object.freeze({ name: "Government Operating", nameZh: "政府业务" }),
-  commercial: Object.freeze({ name: "Commercial", nameZh: "商业" }),
   auto: Object.freeze({ name: "Automotive", nameZh: "汽车业务" }),
-  energygenerationstorage: Object.freeze({ name: "Energy generation & storage", nameZh: "能源发电与储能" }),
   computinggraphics: Object.freeze({ name: "Computing & Graphics", nameZh: "计算与图形" }),
   enterpriseembeddedsemicustom: Object.freeze({ name: "Enterprise, Embedded & Semi-Custom", nameZh: "企业、嵌入式与半定制" }),
   servicerevenues: Object.freeze({ name: "Service Revenues", nameZh: "服务收入" }),
@@ -3229,7 +3218,7 @@ function canonicalBarSegmentKey(companyId, rawKey, rawName = "") {
 function canonicalBarSegmentMeta(companyId, canonicalKey, fallbackName, fallbackNameZh = "") {
   const normalizedCompanyId = String(companyId || "").trim().toLowerCase();
   const key = canonicalBarSegmentKey(normalizedCompanyId, canonicalKey, fallbackName);
-  const override = BAR_SEGMENT_LABEL_OVERRIDES[key];
+  const override = revenueLabelOverride(normalizedCompanyId, key, fallbackName);
   if (override) return override;
   return {
     name: fallbackName || "Segment",
@@ -4689,7 +4678,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
       if (!grouped.length) return quarter;
       const valueBn = Number(grouped.reduce((sum, row) => sum + row.valueBn, 0).toFixed(9));
       const segmentRows = quarter.segmentRows.filter(row => retained.has(row.key));
-      segmentRows.push({ key: "othersegmentscombined", name: "Remaining categories", nameZh: "其余类别合计", valueBn });
+      segmentRows.push({ key: "othersegmentscombined", name: "Remaining Categories", nameZh: "其余类别合计", valueBn });
       return { ...quarter, segmentRows, segmentMap: Object.fromEntries(segmentRows.map(row => [row.key, row.valueBn])) };
     });
   }
@@ -4714,8 +4703,7 @@ function buildRevenueSegmentBarHistory(company, anchorQuarterKey, maxQuarters = 
   const segmentStats = sortedSegmentKeys.map((segmentKey) => ({
     key: segmentKey,
     totalValueBn: Number(safeNumber(totals.get(segmentKey)).toFixed(3)),
-    name: nameRegistry.get(segmentKey)?.name || "Segment",
-    nameZh: nameRegistry.get(segmentKey)?.nameZh || translateBusinessLabelToZh(nameRegistry.get(segmentKey)?.name || "Segment"),
+    ...canonicalBarSegmentMeta(company?.id, segmentKey, nameRegistry.get(segmentKey)?.name, nameRegistry.get(segmentKey)?.nameZh),
     color: colorBySegment[segmentKey],
   }));
 

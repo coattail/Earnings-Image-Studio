@@ -23,6 +23,6 @@ set -euo pipefail
 node --test tests/test_release_chart_render.cjs tests/test_cost_stage_clearance.cjs \
   tests/test_startup_assets.cjs tests/test_balanced_expense_fan.cjs tests/test_built_runtime_parity.cjs \
   tests/test_attached_branch_clearance.cjs tests/test_bar_table_basis.cjs \
-  tests/test_bar_export_notes.cjs tests/test_historical_revenue.cjs
+  tests/test_bar_export_notes.cjs tests/test_historical_revenue.cjs tests/test_revenue_labels.cjs
 
 node scripts/audit_bar_taxonomy.js

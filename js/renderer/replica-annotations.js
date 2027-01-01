@@ -118,8 +118,10 @@ const ReplicaAnnotations = Object.freeze({
     const qoqSize = safeNumber(options.qoqSize, preset.qoqSize);
     const metricGap = safeNumber(options.metricGap, preset.metricGap);
     const metricBlockGap = safeNumber(options.metricBlockGap, preset.metricBlockGap);
+    // Callers pass already localized lines. Translating fragments again can
+    // change a brand or turn part of a wrapped label into another category.
     const labelLines = options.labelLines?.length
-      ? localizeChartLines(options.labelLines)
+      ? options.labelLines
       : resolveSourceLabelLines(item, {
           compactMode: compactSources || item.compactLabel,
           fontSize: titleSize,
